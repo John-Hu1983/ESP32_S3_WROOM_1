@@ -21,8 +21,7 @@ static printer_ctx_t s_printer = {
  * type  : private
  * theory: translate optional GPIO to UART pin number, or return no-change sentinel.
  */
-static int _printer_uart_pin_num(gpio_num_t io_num)
-{
+static int _printer_uart_pin_num(gpio_num_t io_num) {
     if (bsp_common_gpio_is_valid(io_num)) {
         return (int)io_num;
     }
@@ -36,8 +35,7 @@ static int _printer_uart_pin_num(gpio_num_t io_num)
  * type  : private
  * theory: release all currently bound UART-related pins back to default GPIO state.
  */
-static void _printer_release_io(void)
-{
+static void _printer_release_io(void) {
     if (bsp_common_gpio_is_valid(s_printer.tx_io_num)) {
         (void)gpio_reset_pin(s_printer.tx_io_num);
     }
@@ -59,8 +57,7 @@ static void _printer_release_io(void)
  * type  : private
  * theory: rollback configured pins on partial init failure to avoid stale pin mux setup.
  */
-static void _printer_release_io_from_config(const printer_cfg_t* cfg)
-{
+static void _printer_release_io_from_config(const printer_cfg_t* cfg) {
     if (cfg == NULL) {
         return;
     }
@@ -86,8 +83,7 @@ static void _printer_release_io_from_config(const printer_cfg_t* cfg)
  * type  : private
  * theory: serialize all printer I/O operations with timeout to prevent concurrent UART use.
  */
-static esp_err_t _printer_take_lock(void)
-{
+static esp_err_t _printer_take_lock(void) {
     TickType_t wait_ticks = pdMS_TO_TICKS((TickType_t)s_printer.lock_timeout_ms);
 
     if (s_printer.lock == NULL) {
@@ -108,8 +104,7 @@ static esp_err_t _printer_take_lock(void)
  * type  : private
  * theory: release mutual exclusion after one printer transaction sequence completes.
  */
-static void _printer_give_lock(void)
-{
+static void _printer_give_lock(void) {
     if (s_printer.lock != NULL) {
         (void)xSemaphoreGive(s_printer.lock);
     }
@@ -122,8 +117,7 @@ static void _printer_give_lock(void)
  * type  : private
  * theory: use one blocking UART write primitive that verifies byte count and TX completion.
  */
-static esp_err_t _printer_write_block(const uint8_t* data, size_t data_len)
-{
+static esp_err_t _printer_write_block(const uint8_t* data, size_t data_len) {
     int written = 0;
     TickType_t wait_ticks = pdMS_TO_TICKS((TickType_t)s_printer.write_timeout_ms);
 
@@ -152,8 +146,7 @@ static esp_err_t _printer_write_block(const uint8_t* data, size_t data_len)
  * type  : private
  * theory: enforce printable ASCII payload to match printer command parser expectations.
  */
-static bool _printer_text_is_ascii(const char* text)
-{
+static bool _printer_text_is_ascii(const char* text) {
     const uint8_t* p = (const uint8_t*)text;
 
     if (text == NULL) {
@@ -181,8 +174,7 @@ static bool _printer_text_is_ascii(const char* text)
  * type  : private
  * theory: optionally honor DTR hardware flow-control before sending the next UART chunk.
  */
-static esp_err_t _printer_wait_flow_ready(void)
-{
+static esp_err_t _printer_wait_flow_ready(void) {
 #ifdef PRINTER_UART_DTR_GPIO
     if (bsp_common_gpio_is_valid(PRINTER_UART_DTR_GPIO)) {
         while (gpio_get_level(PRINTER_UART_DTR_GPIO) != 0) {
@@ -200,9 +192,9 @@ static esp_err_t _printer_wait_flow_ready(void)
  * type  : private
  * theory: split large payloads into bounded chunks to reduce UART burst pressure.
  */
-static esp_err_t
-_printer_write_chunk(const uint8_t* data, size_t data_len, size_t chunk_bytes)
-{
+static esp_err_t _printer_write_chunk(const uint8_t* data,
+                                      size_t data_len,
+                                      size_t chunk_bytes) {
     esp_err_t ret = ESP_OK;
     size_t offset = 0U;
     size_t chunk_len = 0U;
@@ -238,8 +230,7 @@ _printer_write_chunk(const uint8_t* data, size_t data_len, size_t chunk_bytes)
  * type  : public
  * theory: validate config then initialize UART driver and runtime context exactly once.
  */
-esp_err_t printer_init(const printer_cfg_t* config)
-{
+esp_err_t printer_init(const printer_cfg_t* config) {
     esp_err_t ret = ESP_OK;
     printer_cfg_t default_cfg = { 0 };
     const printer_cfg_t* cfg = config;
@@ -298,26 +289,22 @@ esp_err_t printer_init(const printer_cfg_t* config)
         return ret;
     }
 
-    ret = uart_set_pin(
-        cfg->uart_port,
-        _printer_uart_pin_num(cfg->tx_io_num),
-        _printer_uart_pin_num(cfg->rx_io_num),
-        _printer_uart_pin_num(cfg->rts_io_num),
-        _printer_uart_pin_num(cfg->cts_io_num)
-    );
+    ret = uart_set_pin(cfg->uart_port,
+                       _printer_uart_pin_num(cfg->tx_io_num),
+                       _printer_uart_pin_num(cfg->rx_io_num),
+                       _printer_uart_pin_num(cfg->rts_io_num),
+                       _printer_uart_pin_num(cfg->cts_io_num));
     if (ret != ESP_OK) {
         _printer_release_io_from_config(cfg);
         return ret;
     }
 
-    ret = uart_driver_install(
-        cfg->uart_port,
-        cfg->rx_buffer_size,
-        cfg->tx_buffer_size,
-        cfg->queue_size,
-        NULL,
-        0
-    );
+    ret = uart_driver_install(cfg->uart_port,
+                              cfg->rx_buffer_size,
+                              cfg->tx_buffer_size,
+                              cfg->queue_size,
+                              NULL,
+                              0);
     if (ret != ESP_OK) {
         _printer_release_io_from_config(cfg);
         return ret;
@@ -342,8 +329,7 @@ esp_err_t printer_init(const printer_cfg_t* config)
  * type  : public
  * theory: stop data path, delete driver, and reset runtime fields to known defaults.
  */
-esp_err_t printer_deinit(void)
-{
+esp_err_t printer_deinit(void) {
     esp_err_t ret = ESP_OK;
 
     if (!s_printer.initialized) {
@@ -355,10 +341,8 @@ esp_err_t printer_deinit(void)
         return ret;
     }
 
-    (void)uart_wait_tx_done(
-        s_printer.uart_port,
-        pdMS_TO_TICKS((TickType_t)s_printer.write_timeout_ms)
-    );
+    (void)uart_wait_tx_done(s_printer.uart_port,
+                            pdMS_TO_TICKS((TickType_t)s_printer.write_timeout_ms));
     (void)uart_flush_input(s_printer.uart_port);
 
     ret = uart_driver_delete(s_printer.uart_port);
@@ -385,8 +369,7 @@ esp_err_t printer_deinit(void)
  * type  : public
  * theory: expose lightweight readiness state without touching UART or locks.
  */
-bool printer_is_ready(void)
-{
+bool printer_is_ready(void) {
     return s_printer.initialized;
 }
 
@@ -397,8 +380,7 @@ bool printer_is_ready(void)
  * type  : public
  * theory: set deterministic text mode first, then stream validated ASCII payload.
  */
-esp_err_t printer_write_string(const char* text)
-{
+esp_err_t printer_write_string(const char* text) {
     static const uint8_t cmd_select_font_a[] = { 0x1B, 0x4D, 0x00 };  // Font A: 12x24
     static const uint8_t cmd_select_print_mode[] = { 0x1B, 0x21, 0x00 };
     static const uint8_t cmd_set_char_size[] = { 0x1D,
@@ -453,8 +435,7 @@ esp_err_t printer_write_string(const char* text)
  * type  : public
  * theory: load image bytes from assets and transfer with chunked, lock-protected UART writes.
  */
-esp_err_t printer_image_via_bin(const char* bin_name)
-{
+esp_err_t printer_image_via_bin(const char* bin_name) {
     esp_err_t ret = ESP_OK;
     const uint8_t* bin_data = NULL;
     size_t data_len = 0U;
@@ -485,8 +466,7 @@ esp_err_t printer_image_via_bin(const char* bin_name)
  * type  : public
  * theory: query printer status frame and merge telemetry with local battery sampling fallback.
  */
-esp_err_t printer_detect_status(printer_detect_status_t* out_status)
-{
+esp_err_t printer_detect_status(printer_detect_status_t* out_status) {
     const int calibration = 210;
     esp_err_t ret = ESP_OK;
     esp_err_t bat_ret = ESP_OK;
@@ -517,12 +497,10 @@ esp_err_t printer_detect_status(printer_detect_status_t* out_status)
         return ret;
     }
 
-    rx_len = uart_read_bytes(
-        s_printer.uart_port,
-        raw,
-        PRINTER_STATUS_DETECT_RESPONSE_LEN,
-        wait_ticks
-    );
+    rx_len = uart_read_bytes(s_printer.uart_port,
+                             raw,
+                             PRINTER_STATUS_DETECT_RESPONSE_LEN,
+                             wait_ticks);
     _printer_give_lock();
     if (ret != ESP_OK) {
         return ret;
@@ -574,8 +552,7 @@ esp_err_t printer_detect_status(printer_detect_status_t* out_status)
  * type  : public
  * theory: expose the board ADC measurement without requiring a printer UART response.
  */
-esp_err_t printer_read_battery_mv(uint16_t* battery_mv)
-{
+esp_err_t printer_read_battery_mv(uint16_t* battery_mv) {
     if (battery_mv == NULL) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -590,8 +567,7 @@ esp_err_t printer_read_battery_mv(uint16_t* battery_mv)
  * type  : public
  * theory: send ESC @ to clear printer mode state and internal command context.
  */
-esp_err_t printer_clear_cache(void)
-{
+esp_err_t printer_clear_cache(void) {
     const uint8_t cmd[] = { 0x1B, 0x40 };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -603,8 +579,7 @@ esp_err_t printer_clear_cache(void)
  * type  : public
  * theory: advance paper by a fixed line count via ESC/POS feed command.
  */
-esp_err_t printer_feed_lines(uint8_t lines)
-{
+esp_err_t printer_feed_lines(uint8_t lines) {
     const uint8_t cmd[] = { 0x1B, 0x64, lines };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -616,8 +591,7 @@ esp_err_t printer_feed_lines(uint8_t lines)
  * type  : public
  * theory: print current buffer and move paper by raw dot distance for fine control.
  */
-esp_err_t printer_print_and_feed_dots(uint8_t dots)
-{
+esp_err_t printer_print_and_feed_dots(uint8_t dots) {
     const uint8_t cmd[] = { 0x1B, 0x4A, dots };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -629,8 +603,7 @@ esp_err_t printer_print_and_feed_dots(uint8_t dots)
  * type  : public
  * theory: update alignment mode so following text or barcode uses selected anchor.
  */
-esp_err_t printer_set_justification(printer_justification_t mode)
-{
+esp_err_t printer_set_justification(printer_justification_t mode) {
     if ((mode != PRINTER_JUSTIFY_LEFT) && (mode != PRINTER_JUSTIFY_CENTER)
         && (mode != PRINTER_JUSTIFY_RIGHT)) {
         return ESP_ERR_INVALID_ARG;
@@ -646,8 +619,7 @@ esp_err_t printer_set_justification(printer_justification_t mode)
  * type  : public
  * theory: set packed style bitmask (font/emphasis/double-size/underline) in one command.
  */
-esp_err_t printer_select_print_mode(uint8_t mode_mask)
-{
+esp_err_t printer_select_print_mode(uint8_t mode_mask) {
     const uint8_t cmd[] = { 0x1B, 0x21, mode_mask };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -659,8 +631,7 @@ esp_err_t printer_select_print_mode(uint8_t mode_mask)
  * type  : public
  * theory: encode width and height multipliers into ESC/POS nibble format.
  */
-esp_err_t printer_set_character_size(uint8_t width, uint8_t height)
-{
+esp_err_t printer_set_character_size(uint8_t width, uint8_t height) {
     uint8_t packed_size = 0;
 
     if ((width < 1U) || (width > 8U) || (height < 1U) || (height > 8U)) {
@@ -679,8 +650,7 @@ esp_err_t printer_set_character_size(uint8_t width, uint8_t height)
  * type  : public
  * theory: toggle emphasized text rendering with one binary mode flag.
  */
-esp_err_t printer_set_bold(bool enable)
-{
+esp_err_t printer_set_bold(bool enable) {
     const uint8_t cmd[] = { 0x1B, 0x45, (uint8_t)(enable ? 1U : 0U) };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -692,8 +662,7 @@ esp_err_t printer_set_bold(bool enable)
  * type  : public
  * theory: select underline mode and map semantic enum to ESC/POS value.
  */
-esp_err_t printer_set_underline(printer_underline_t mode)
-{
+esp_err_t printer_set_underline(printer_underline_t mode) {
     if ((mode != PRINTER_UNDERLINE_OFF) && (mode != PRINTER_UNDERLINE_THIN)
         && (mode != PRINTER_UNDERLINE_THICK)) {
         return ESP_ERR_INVALID_ARG;
@@ -709,8 +678,7 @@ esp_err_t printer_set_underline(printer_underline_t mode)
  * type  : public
  * theory: switch inverse print mode for subsequent glyph rasterization.
  */
-esp_err_t printer_set_inverse(bool enable)
-{
+esp_err_t printer_set_inverse(bool enable) {
     const uint8_t cmd[] = { 0x1D, 0x42, (uint8_t)(enable ? 1U : 0U) };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -722,8 +690,7 @@ esp_err_t printer_set_inverse(bool enable)
  * type  : public
  * theory: toggle upside-down print direction using dedicated mode command.
  */
-esp_err_t printer_set_upside_down(bool enable)
-{
+esp_err_t printer_set_upside_down(bool enable) {
     const uint8_t cmd[] = { 0x1B, 0x7B, (uint8_t)(enable ? 1U : 0U) };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -735,8 +702,7 @@ esp_err_t printer_set_upside_down(bool enable)
  * type  : public
  * theory: set inter-line dot spacing to tune vertical density and readability.
  */
-esp_err_t printer_set_line_spacing(uint8_t spacing_dots)
-{
+esp_err_t printer_set_line_spacing(uint8_t spacing_dots) {
     const uint8_t cmd[] = { 0x1B, 0x33, spacing_dots };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -748,8 +714,7 @@ esp_err_t printer_set_line_spacing(uint8_t spacing_dots)
  * type  : public
  * theory: restore line spacing to printer default after custom spacing usage.
  */
-esp_err_t printer_reset_line_spacing(void)
-{
+esp_err_t printer_reset_line_spacing(void) {
     const uint8_t cmd[] = { 0x1B, 0x32 };
     return _printer_write_block(cmd, sizeof(cmd));
 }
@@ -761,8 +726,7 @@ esp_err_t printer_reset_line_spacing(void)
  * type  : public
  * theory: map logical full/partial cut mode to ESC/POS cutter opcode.
  */
-esp_err_t printer_cut_paper(printer_cut_mode_t mode)
-{
+esp_err_t printer_cut_paper(printer_cut_mode_t mode) {
     uint8_t cut_mode = 0;
 
     if ((mode != PRINTER_CUT_FULL) && (mode != PRINTER_CUT_PARTIAL)) {
@@ -781,8 +745,7 @@ esp_err_t printer_cut_paper(printer_cut_mode_t mode)
  * type  : public
  * theory: configure where human-readable barcode text is placed relative to bars.
  */
-esp_err_t printer_set_hri_position(printer_hri_position_t position)
-{
+esp_err_t printer_set_hri_position(printer_hri_position_t position) {
     if ((position != PRINTER_HRI_NOT_PRINTED) && (position != PRINTER_HRI_ABOVE)
         && (position != PRINTER_HRI_BELOW)
         && (position != PRINTER_HRI_ABOVE_AND_BELOW)) {
@@ -800,8 +763,7 @@ esp_err_t printer_set_hri_position(printer_hri_position_t position)
  * type  : public
  * theory: select HRI text font variant used for barcode labels.
  */
-esp_err_t printer_set_hri_font(printer_hri_font_t font)
-{
+esp_err_t printer_set_hri_font(printer_hri_font_t font) {
     if ((font != PRINTER_HRI_FONT_A) && (font != PRINTER_HRI_FONT_B)) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -817,8 +779,7 @@ esp_err_t printer_set_hri_font(printer_hri_font_t font)
  * type  : public
  * theory: define barcode bar height in dots for scanner readability tuning.
  */
-esp_err_t printer_set_barcode_height(uint8_t height_dots)
-{
+esp_err_t printer_set_barcode_height(uint8_t height_dots) {
     if (height_dots == 0U) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -833,8 +794,7 @@ esp_err_t printer_set_barcode_height(uint8_t height_dots)
  * type  : public
  * theory: constrain barcode module width to supported printer/scanner range.
  */
-esp_err_t printer_set_barcode_width(uint8_t width_dots)
-{
+esp_err_t printer_set_barcode_width(uint8_t width_dots) {
     if ((width_dots < 2U) || (width_dots > 6U)) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -849,8 +809,7 @@ esp_err_t printer_set_barcode_width(uint8_t width_dots)
  * type  : public
  * theory: pack CODE128 payload into ESC/POS frame with explicit length prefix.
  */
-esp_err_t printer_barcode_code128(const uint8_t* data, size_t data_len)
-{
+esp_err_t printer_barcode_code128(const uint8_t* data, size_t data_len) {
     uint8_t cmd[4U + PRINTER_MAX_BARCODE_BYTES] = { 0 };
 
     if ((data == NULL) || (data_len == 0U) || (data_len > PRINTER_MAX_BARCODE_BYTES)) {
