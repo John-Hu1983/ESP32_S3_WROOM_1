@@ -62,22 +62,26 @@ static esp_err_t _print_cmd_feed(void) {
  * theory: run a canned image sequence to validate transfer and print pipeline quickly.
  */
 static esp_err_t _print_cmd_image(void) {
-    // const char* bin[] = {
-    //     "animation_girl.bin",
-    //     "dragon.bin",
-    //     "pirate_ship.bin",
-    // };
-    // esp_err_t ret = ESP_OK;
-    // static size_t bin_index = 0U;
+    const char* bin[] = {
+        "01_step_wedge.bin",
+        "05_product_tiger_lineart.bin",
+    };
+    esp_err_t ret = ESP_OK;
+    static size_t bin_index = 0U;
 
-    // ret = printer_image_via_bin(bin[bin_index]);
-    // bin_index = (bin_index + 1U) % (sizeof(bin) / sizeof(bin[0]));
-    // if (ret != ESP_OK) {
-    //     return ret;
-    // }
+    ret = printer_image_via_bin(bin[bin_index]);
+    bin_index = (bin_index + 1U) % (sizeof(bin) / sizeof(bin[0]));
+    if (ret != ESP_OK) {
+        return ret;
+    }
 
-    printer_image_via_bin("dragon.bin");
-    printer_image_via_bin("pirate_ship.bin");
+    ret = printer_feed_lines(4U);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    // printer_image_via_bin("dragon.bin");
+    // printer_image_via_bin("pirate_ship.bin");
     return ESP_OK;
 }
 
@@ -591,7 +595,7 @@ static void _print_execute_selected_command(print_ui_runtime_s* runtime) {
     ret = s_print_cmds[selected].exec();
 
     if ((ret == ESP_OK) && (s_print_cmds[selected].exec == _print_cmd_image)) {
-        s_print_image_count += 2U;
+        s_print_image_count += 1U;
     }
 
     taskENTER_CRITICAL(&s_print_lock);
