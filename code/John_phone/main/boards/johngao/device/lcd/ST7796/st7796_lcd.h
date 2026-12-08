@@ -3,13 +3,15 @@
 
 #include "bus/spi/spi_bus.h"
 #include "device/extender/gpba02b.h"
-#include "display/lcd_display.h"
+
+#include <esp_lcd_types.h>
+#include <lvgl.h>
 
 class St7796Lcd : protected SpiLcdDevice {
 private:
     Gpba02b* extender_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
-    LcdDisplay* display_ = nullptr;
+    lv_display_t* lvgl_display_ = nullptr;
 
     /**
      * @brief Perform hardware reset on the LCD panel via GPBA02B PA5 (LCD_RESET).
@@ -17,7 +19,7 @@ private:
     void HardwareReset();
 
     /**
-     * @brief Initialize the ST7365P/ST7796 LCD driver and create the SpiLcdDisplay instance.
+     * @brief Initialize the ST7365P/ST7796 LCD driver and register the LVGL display.
      */
     void InitializeLcdDisplay();
 
@@ -33,9 +35,9 @@ public:
     ~St7796Lcd() override = default;
 
     /**
-     * @brief Get the underlying LcdDisplay pointer.
+     * @brief Get the underlying LVGL display pointer.
      */
-    LcdDisplay* GetDisplay() const;
+    lv_display_t* GetLvglDisplay() const;
 };
 
 #endif  // _ST7796_LCD_H_

@@ -274,6 +274,15 @@ esp_err_t SpiLcdDevice::AttachPanelIo(const SpiLcdDeviceConfig& config) {
     ESP_LOGI(TAG, "Attach LCD panel IO on host %d (CS=%d, DC=%d, clk=%d Hz, mode=%u)", config.host,
              config.cs_pin, config.dc_pin, config.clock_speed_hz, config.mode);
 
+    // Keep internal pull-ups enabled on CS and DC so DC never floats when esp_lcd_panel_io_spi
+    // disables DC output between transactions in its post-transaction ISR callback.
+    if (config.cs_pin != GPIO_NUM_NC) {
+        gpio_pullup_en(config.cs_pin);
+    }
+    if (config.dc_pin != GPIO_NUM_NC) {
+        gpio_pullup_en(config.dc_pin);
+    }
+
     esp_lcd_panel_io_spi_config_t io_config = {};
     io_config.cs_gpio_num = config.cs_pin;
     io_config.dc_gpio_num = config.dc_pin;
@@ -282,6 +291,8 @@ esp_err_t SpiLcdDevice::AttachPanelIo(const SpiLcdDeviceConfig& config) {
     io_config.trans_queue_depth = config.trans_queue_depth;
     io_config.lcd_cmd_bits = config.lcd_cmd_bits;
     io_config.lcd_param_bits = config.lcd_param_bits;
+    io_config.cs_ena_pretrans = 2;
+    io_config.cs_ena_posttrans = 2;
 
     esp_err_t err = esp_lcd_new_panel_io_spi(config.host, &io_config, &panel_io_);
     ESP_RETURN_ON_ERROR(err, TAG, "Failed to create LCD panel IO on host %d", config.host);
