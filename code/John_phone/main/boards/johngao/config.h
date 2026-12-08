@@ -1,0 +1,60 @@
+#ifndef _BOARD_CONFIG_H_
+#define _BOARD_CONFIG_H_
+
+#include <driver/gpio.h>
+
+// clang-format off
+
+// Audio configuration for JohnGao board
+#define AUDIO_INPUT_SAMPLE_RATE                 16000
+#define AUDIO_OUTPUT_SAMPLE_RATE                16000
+#define PDM_CLK_IO                              (GPIO_NUM_41)
+#define PDM_DATA_IO                             (GPIO_NUM_42)
+#define PDM_CLK_FREQ                            (2 * 1000 * 1000)  // 2 MHz PDM clock frequency
+#define PDM_DATA_FREQ                           (2 * 1000 * 1000)  // 2 MHz PDM data frequency
+#define I2S_NUM                                 (I2S_NUM_0)
+#define I2S_BCK_IO                              (GPIO_NUM_40)
+#define I2S_WS_IO                               (GPIO_NUM_39)
+#define I2S_DO_IO                               (GPIO_NUM_38)
+#define I2S_DI_IO                               (GPIO_NUM_NC)
+
+// Shared SPI2 bus configuration (shared by LCD and SD card)
+#define SPI2_BUS_HOST                           (SPI2_HOST)
+#define SPI2_SCK_PIN                            (GPIO_NUM_36)
+#define SPI2_MOSI_PIN                           (GPIO_NUM_35)
+#define SPI2_MISO_PIN                           (GPIO_NUM_37)
+#define SPI2_MAX_TRANSFER_SZ                    (320 * 480 * sizeof(uint16_t))
+
+// Shared SPI3 bus configuration (shared by GPBA02B and RC522)
+#define SPI3_BUS_HOST                           (SPI3_HOST)
+#define SPI3_SCK_PIN                            (GPIO_NUM_45)
+#define SPI3_MOSI_PIN                           (GPIO_NUM_48)
+#define SPI3_MISO_PIN                           (GPIO_NUM_47)
+#define SPI3_MAX_TRANSFER_SZ                    (4096)
+
+// LCD device configuration (ST7365P / ST7796 320x480 on SPI2)
+#define DISPLAY_SPI_HOST                        (SPI2_BUS_HOST)
+#define DISPLAY_SPI_CS_PIN                      (GPIO_NUM_21)
+#define DISPLAY_DC_PIN                          (GPIO_NUM_14)
+#define DISPLAY_RST_PIN                         (GPIO_NUM_NC)
+#define DISPLAY_SPI_MODE                        0
+#define DISPLAY_SPI_CLK_HZ                      (40 * 1000 * 1000)
+
+#define DISPLAY_WIDTH                           320
+#define DISPLAY_HEIGHT                          480
+#define DISPLAY_MIRROR_X                        true
+#define DISPLAY_MIRROR_Y                        false
+#define DISPLAY_SWAP_XY                         false
+#define DISPLAY_RGB_ORDER                       LCD_RGB_ELEMENT_ORDER_BGR
+#define DISPLAY_INVERT_COLOR                    true
+#define DISPLAY_OFFSET_X                        0
+#define DISPLAY_OFFSET_Y                        0
+
+// GPBA02B IO extender device configuration (U002 on SPI3)
+#define EXTENDER_SPI_HOST                       (SPI3_BUS_HOST)
+#define EXTENDER_SPI_CS_PIN                     (GPIO_NUM_46)
+#define EXTENDER_SPI_MODE                       0
+#define EXTENDER_SPI_CLK_HZ                     (8 * 1000 * 1000)  // 8 MHz SPI clock
+
+// clang-format on
+#endif  // _BOARD_CONFIG_H_
