@@ -15,22 +15,13 @@ static const uint8_t kPngMagic[PNG_SIGNATURE_SIZE] = {
     0x89U, 0x50U, 0x4EU, 0x47U, 0x0DU, 0x0AU, 0x1AU, 0x0AU,
 };
 
-/**
- * @brief Private constructor to enforce singleton pattern.
- */
 PngDecoder::PngDecoder() {}
 
-/**
- * @brief Return the singleton PngDecoder instance.
- */
 PngDecoder& PngDecoder::GetInstance() {
     static PngDecoder instance;
     return instance;
 }
 
-/**
- * @brief Initialize a PngImageBuffer structure to an empty state.
- */
 void PngDecoder::InitImageBuffer(PngImageBuffer* image) {
     if (image == nullptr) {
         return;
@@ -39,9 +30,6 @@ void PngDecoder::InitImageBuffer(PngImageBuffer* image) {
     image->format = kPngDecodeFormatRgb565;
 }
 
-/**
- * @brief Release pixel memory owned by a PngImageBuffer structure.
- */
 void PngDecoder::FreeImageBuffer(PngImageBuffer* image) {
     if (image == nullptr) {
         return;
@@ -53,9 +41,6 @@ void PngDecoder::FreeImageBuffer(PngImageBuffer* image) {
     memset(image, 0, sizeof(PngImageBuffer));
 }
 
-/**
- * @brief Look up a raw PNG file inside the flash assets partition by name.
- */
 esp_err_t PngDecoder::GetAssetPngData(const char* asset_name, const uint8_t** out_png_data,
                                       size_t* out_png_size) const {
     if (asset_name == nullptr || out_png_data == nullptr || out_png_size == nullptr) {
@@ -74,9 +59,6 @@ esp_err_t PngDecoder::GetAssetPngData(const char* asset_name, const uint8_t** ou
     return ESP_OK;
 }
 
-/**
- * @brief Parse and validate the PNG header (signature + IHDR dimensions).
- */
 esp_err_t PngDecoder::ReadPngHeader(const uint8_t* png_data, size_t png_size, uint32_t* out_width,
                                     uint32_t* out_height) const {
     if (png_data == nullptr || png_size < PNG_IHDR_MIN_SIZE) {
@@ -108,9 +90,6 @@ esp_err_t PngDecoder::ReadPngHeader(const uint8_t* png_data, size_t png_size, ui
     return ESP_OK;
 }
 
-/**
- * @brief Decode a PNG buffer in memory into an LVGL RGB565/RGB888 PngImageBuffer.
- */
 esp_err_t PngDecoder::DecodeMemory(const uint8_t* png_data, size_t png_size, PngDecodeFormat format,
                                    PngImageBuffer* out_image) const {
     if (png_data == nullptr || out_image == nullptr) {
@@ -231,9 +210,6 @@ esp_err_t PngDecoder::DecodeMemory(const uint8_t* png_data, size_t png_size, Png
     return ESP_OK;
 }
 
-/**
- * @brief Locate a PNG file in the assets partition and decode it into RGB565 for LVGL.
- */
 esp_err_t PngDecoder::DecodeAssetToRgb565(const char* asset_name, PngImageBuffer* out_image) const {
     const uint8_t* png_data = nullptr;
     size_t png_size = 0;

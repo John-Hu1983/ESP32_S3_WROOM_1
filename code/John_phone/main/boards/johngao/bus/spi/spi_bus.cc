@@ -6,14 +6,8 @@
 
 #define TAG "SpiBus"
 
-/**
- * @brief Construct and immediately initialize the physical SPI bus.
- */
 SpiBus::SpiBus(const SpiBusConfig& config) { ESP_ERROR_CHECK(Initialize(config)); }
 
-/**
- * @brief Construct and immediately initialize the physical SPI bus with pin parameters.
- */
 SpiBus::SpiBus(spi_host_device_t host, gpio_num_t sclk_pin, gpio_num_t mosi_pin,
                gpio_num_t miso_pin, int max_transfer_sz) {
     SpiBusConfig config = {};
@@ -26,14 +20,8 @@ SpiBus::SpiBus(spi_host_device_t host, gpio_num_t sclk_pin, gpio_num_t mosi_pin,
     ESP_ERROR_CHECK(Initialize(config));
 }
 
-/**
- * @brief Destroy the SpiBus object and free the underlying ESP-IDF SPI bus resources.
- */
 SpiBus::~SpiBus() { Deinitialize(); }
 
-/**
- * @brief Initialize the physical SPI bus with the specified configuration.
- */
 esp_err_t SpiBus::Initialize(const SpiBusConfig& config) {
     if (initialized_) {
         ESP_LOGW(TAG, "SPI host %d is already initialized by this SpiBus instance", config.host);
@@ -59,9 +47,6 @@ esp_err_t SpiBus::Initialize(const SpiBusConfig& config) {
     return ESP_OK;
 }
 
-/**
- * @brief Deinitialize and free the physical SPI bus.
- */
 esp_err_t SpiBus::Deinitialize() {
     if (!initialized_) {
         return ESP_OK;
@@ -76,24 +61,12 @@ esp_err_t SpiBus::Deinitialize() {
     return err;
 }
 
-/**
- * @brief Return the ESP-IDF SPI host identifier managed by this bus.
- */
 spi_host_device_t SpiBus::GetHost() const { return host_; }
 
-/**
- * @brief Check whether the SPI bus has been initialized.
- */
 bool SpiBus::IsInitialized() const { return initialized_; }
 
-/**
- * @brief Construct and attach the slave device to an SPI bus using SpiDeviceConfig.
- */
 SpiDevice::SpiDevice(const SpiDeviceConfig& config) { ESP_ERROR_CHECK(Attach(config)); }
 
-/**
- * @brief Construct and attach the slave device to an SPI bus with explicit parameters.
- */
 SpiDevice::SpiDevice(spi_host_device_t host, gpio_num_t cs_pin, int clock_speed_hz, uint8_t mode) {
     SpiDeviceConfig config = {};
     config.host = host;
@@ -106,14 +79,8 @@ SpiDevice::SpiDevice(spi_host_device_t host, gpio_num_t cs_pin, int clock_speed_
     ESP_ERROR_CHECK(Attach(config));
 }
 
-/**
- * @brief Virtual destructor that removes the slave device from the SPI bus.
- */
 SpiDevice::~SpiDevice() { Detach(); }
 
-/**
- * @brief Attach this slave device to the SPI bus.
- */
 esp_err_t SpiDevice::Attach(const SpiDeviceConfig& config) {
     if (spi_handle_ != nullptr) {
         ESP_LOGW(TAG, "SPI device already attached on host %d", host_);
@@ -141,9 +108,6 @@ esp_err_t SpiDevice::Attach(const SpiDeviceConfig& config) {
     return ESP_OK;
 }
 
-/**
- * @brief Detach this slave device from the SPI bus.
- */
 esp_err_t SpiDevice::Detach() {
     if (spi_handle_ == nullptr) {
         return ESP_OK;
@@ -158,9 +122,6 @@ esp_err_t SpiDevice::Detach() {
     return err;
 }
 
-/**
- * @brief Perform a full-duplex SPI transfer of arbitrary byte length.
- */
 esp_err_t SpiDevice::Transfer(const uint8_t* tx_data, uint8_t* rx_data, size_t length) {
     ESP_RETURN_ON_FALSE(spi_handle_ != nullptr, ESP_ERR_INVALID_STATE, TAG,
                         "SPI device not attached");
@@ -192,25 +153,16 @@ esp_err_t SpiDevice::Transfer(const uint8_t* tx_data, uint8_t* rx_data, size_t l
     return spi_device_transmit(spi_handle_, &trans);
 }
 
-/**
- * @brief Write a buffer of bytes to the SPI slave device (ignoring MISO).
- */
 esp_err_t SpiDevice::Write(const uint8_t* tx_data, size_t length) {
     ESP_RETURN_ON_FALSE(tx_data != nullptr, ESP_ERR_INVALID_ARG, TAG, "tx_data is null");
     return Transfer(tx_data, nullptr, length);
 }
 
-/**
- * @brief Read a buffer of bytes from the SPI slave device (sending 0x00 on MOSI).
- */
 esp_err_t SpiDevice::Read(uint8_t* rx_data, size_t length) {
     ESP_RETURN_ON_FALSE(rx_data != nullptr, ESP_ERR_INVALID_ARG, TAG, "rx_data is null");
     return Transfer(nullptr, rx_data, length);
 }
 
-/**
- * @brief Transmit a 16-bit (2-byte) frame to the SPI slave device within one CS assertion.
- */
 esp_err_t SpiDevice::WriteFrame16(uint8_t byte0, uint8_t byte1) {
     ESP_RETURN_ON_FALSE(spi_handle_ != nullptr, ESP_ERR_INVALID_STATE, TAG,
                         "SPI device not attached");
@@ -224,9 +176,6 @@ esp_err_t SpiDevice::WriteFrame16(uint8_t byte0, uint8_t byte1) {
     return spi_device_transmit(spi_handle_, &trans);
 }
 
-/**
- * @brief Perform a full-duplex 16-bit (2-byte) frame transfer within one CS assertion.
- */
 esp_err_t SpiDevice::TransferFrame16(uint8_t tx_byte0, uint8_t tx_byte1, uint8_t* rx_byte0,
                                      uint8_t* rx_byte1) {
     ESP_RETURN_ON_FALSE(spi_handle_ != nullptr, ESP_ERR_INVALID_STATE, TAG,
@@ -250,21 +199,12 @@ esp_err_t SpiDevice::TransferFrame16(uint8_t tx_byte0, uint8_t tx_byte1, uint8_t
     return err;
 }
 
-/**
- * @brief Construct and attach the LCD panel IO to an SPI bus using SpiLcdDeviceConfig.
- */
 SpiLcdDevice::SpiLcdDevice(const SpiLcdDeviceConfig& config) {
     ESP_ERROR_CHECK(AttachPanelIo(config));
 }
 
-/**
- * @brief Virtual destructor that deletes the LCD panel IO handle.
- */
 SpiLcdDevice::~SpiLcdDevice() { DetachPanelIo(); }
 
-/**
- * @brief Attach and create the ESP-IDF LCD SPI panel IO handle on the SPI bus.
- */
 esp_err_t SpiLcdDevice::AttachPanelIo(const SpiLcdDeviceConfig& config) {
     if (panel_io_ != nullptr) {
         ESP_LOGW(TAG, "LCD panel IO already attached on host %d", host_);
@@ -274,8 +214,6 @@ esp_err_t SpiLcdDevice::AttachPanelIo(const SpiLcdDeviceConfig& config) {
     ESP_LOGI(TAG, "Attach LCD panel IO on host %d (CS=%d, DC=%d, clk=%d Hz, mode=%u)", config.host,
              config.cs_pin, config.dc_pin, config.clock_speed_hz, config.mode);
 
-    // Keep internal pull-ups enabled on CS and DC so DC never floats when esp_lcd_panel_io_spi
-    // disables DC output between transactions in its post-transaction ISR callback.
     if (config.cs_pin != GPIO_NUM_NC) {
         gpio_pullup_en(config.cs_pin);
     }
@@ -301,9 +239,6 @@ esp_err_t SpiLcdDevice::AttachPanelIo(const SpiLcdDeviceConfig& config) {
     return ESP_OK;
 }
 
-/**
- * @brief Detach and delete the ESP-IDF LCD SPI panel IO handle.
- */
 esp_err_t SpiLcdDevice::DetachPanelIo() {
     if (panel_io_ == nullptr) {
         return ESP_OK;
@@ -318,7 +253,4 @@ esp_err_t SpiLcdDevice::DetachPanelIo() {
     return err;
 }
 
-/**
- * @brief Return the underlying esp_lcd_panel_io_handle_t.
- */
 esp_lcd_panel_io_handle_t SpiLcdDevice::GetPanelIo() const { return panel_io_; }

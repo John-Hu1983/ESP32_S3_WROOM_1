@@ -298,207 +298,288 @@ private:
     uint8_t pwm_duty_[GPBA02B_PWM_CHANNEL_COUNT] = {0};                         // PWM0 ~ PWM15
     Gpba02bGpioMode pin_mode_[GPBA02B_PORT_COUNT][GPBA02B_PINS_PER_PORT] = {};  // Cached GPIO modes
 
-    /**
-     * @brief Build the 8-bit SPI command byte from R/W flag, device ID, and 6-bit address.
-     */
+    /*
+    brief : Encode the transfer direction, device ID, and register address for SPI.
+    argu in: is_write - true for write, false for read; reg_addr - 6-bit register address.
+    argu out: Encoded command byte.
+    */
     uint8_t BuildCommandByte(bool is_write, uint8_t reg_addr) const;
 
-    /**
-     * @brief Ensure the GPBA02B new function registers (0x03/0x07) are unlocked.
-     */
+    /*
+    brief : Unlock the extended registers if they are still locked.
+    argu in: None.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnsureNewFunctionsUnlocked();
 
-    /**
-     * @brief Get the BUFx register address for the specified port.
-     */
+    /*
+    brief : Find the output buffer register for a GPIO port.
+    argu in: port - GPIO port A, B, or C.
+    argu out: reg_addr - address of BUFA, BUFB, or BUFC.
+              Returns ESP_OK or an error code.
+    */
     static esp_err_t GetPortBufReg(Gpba02bPort port, uint8_t* reg_addr);
 
-    /**
-     * @brief Get the DIRx register address for the specified port.
-     */
+    /*
+    brief : Find the direction register for a GPIO port.
+    argu in: port - GPIO port A, B, or C.
+    argu out: reg_addr - address of DIRA, DIRB, or DIRC.
+              Returns ESP_OK or an error code.
+    */
     static esp_err_t GetPortDirReg(Gpba02bPort port, uint8_t* reg_addr);
 
-    /**
-     * @brief Get the ATTx register address for the specified port.
-     */
+    /*
+    brief : Find the attribute register for a GPIO port.
+    argu in: port - GPIO port A, B, or C.
+    argu out: reg_addr - address of ATTA, ATTB, or ATTC.
+              Returns ESP_OK or an error code.
+    */
     static esp_err_t GetPortAttReg(Gpba02bPort port, uint8_t* reg_addr);
 
-    /**
-     * @brief Get the DATx register address for the specified port.
-     */
+    /*
+    brief : Find the input data register for a GPIO port.
+    argu in: port - GPIO port A, B, or C.
+    argu out: reg_addr - address of DATA, DATB, or DATC.
+              Returns ESP_OK or an error code.
+    */
     static esp_err_t GetPortDatReg(Gpba02bPort port, uint8_t* reg_addr);
 
-    /**
-     * @brief Get the duty control register address for the specified PWM channel.
-     */
+    /*
+    brief : Find the duty-cycle register for a PWM channel.
+    argu in: channel - PWM channel 0-15.
+    argu out: reg_addr - duty register address. Returns ESP_OK or an error code.
+    */
     static esp_err_t GetPwmDutyReg(Gpba02bPwmChannel channel, uint8_t* reg_addr);
 
-    /**
-     * @brief Convert a unified Gpba02bPin into its port and bit index (0~7).
-     */
+    /*
+    brief : Split a unified pin identifier into a port and a bit index.
+    argu in: pin - GPBA02B pin, including board signal aliases.
+    argu out: port - GPIO port; bit_index - position within the port (0-7).
+              Returns ESP_OK or an error code.
+    */
     static esp_err_t DecodePin(Gpba02bPin pin, Gpba02bPort* port, uint8_t* bit_index);
 
 public:
-    /**
-     * @brief Construct the Gpba02b device driver using default board SPI configuration.
-     */
+    /*
+    brief : Attach a GPBA02B using the board's default SPI settings.
+    argu in: device_id - address selected by the hardware DEVICE pin.
+    argu out: None.
+    */
     explicit Gpba02b(Gpba02bDeviceId device_id = kGpba02bDevice0);
 
-    /**
-     * @brief Construct the Gpba02b device driver with a custom SpiDeviceConfig.
-     */
+    /*
+    brief : Attach a GPBA02B using caller-supplied SPI settings.
+    argu in: spi_cfg - SPI device configuration; device_id - hardware DEVICE pin address.
+    argu out: None.
+    */
     Gpba02b(const SpiDeviceConfig& spi_cfg, Gpba02bDeviceId device_id = kGpba02bDevice0);
 
-    /**
-     * @brief Destroy the Gpba02b device driver.
-     */
+    /*
+    brief : Destroy the driver and detach its SPI device.
+    argu in: None.
+    argu out: None.
+    */
     ~Gpba02b() override = default;
 
     // =========================================================================
     // Low-Level SPI Register & System Control APIs
     // =========================================================================
 
-    /**
-     * @brief Write an 8-bit value to a 6-bit GPBA02B register address.
-     */
+    /*
+    brief : Write one byte to a GPBA02B register.
+    argu in: reg_addr - 6-bit register address; data - byte to write.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t WriteRegister(uint8_t reg_addr, uint8_t data);
 
-    /**
-     * @brief Read an 8-bit value from a 6-bit GPBA02B register address.
-     */
+    /*
+    brief : Read one byte from a GPBA02B register.
+    argu in: reg_addr - 6-bit register address.
+    argu out: data - register value. Returns ESP_OK or an error code.
+    */
     esp_err_t ReadRegister(uint8_t reg_addr, uint8_t* data);
 
-    /**
-     * @brief Execute a hardware-accelerated bitwise operation (Write/AND/OR/XOR)
-     *        on a base I/O register (BUFA/B/C, DIRA/B/C, or ATTA/B/C).
-     */
+    /*
+    brief : Apply a hardware write, AND, OR, or XOR to a GPIO register.
+    argu in: base_reg_addr - BUF, DIR, or ATT register address without the operation offset;
+             bit_op - operation; data - byte operand.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t WriteRegisterBitOp(uint8_t base_reg_addr, Gpba02bBitOp bit_op, uint8_t data);
 
-    /**
-     * @brief Send the 0xFF software reset command to reset all GPBA02B registers to default.
-     */
+    /*
+    brief : Send reset command 0xFF and clear the cached state on a successful transfer.
+    argu in: None.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SoftwareReset();
 
-    /**
-     * @brief Execute the mandatory unlock sequence (0x03=0x55, 0x07=0xAA twice)
-     *        to enable PWMIO, Constant Current Sink, Edge Interrupt, and CMOS registers.
-     */
+    /*
+    brief : Unlock PWM, current sink, interrupt, and inverter registers by writing
+            0x55 to 0x03 and 0xAA to 0x07, then repeating both writes.
+    argu in: None.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnableNewFunctions();
 
-    /**
-     * @brief Enable or disable the 0xFF software reset command (Register 0x13 Bit 7).
-     *        Must be disabled before writing PC7 PWM duty when Device ID is 1.
-     */
+    /*
+    brief : Control whether the device accepts the 0xFF software reset command.
+    argu in: disabled - true to suppress software reset; false to allow it.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetSoftwareResetDisabled(bool disabled);
 
     // =========================================================================
     // GPIO Driver APIs
     // =========================================================================
 
-    /**
-     * @brief Configure the GPIO mode for one or more pins on a port using a bitmask.
-     */
+    /*
+    brief : Configure the electrical mode of selected GPIO pins on one port.
+    argu in: port - target GPIO port; pin_mask - one bit per pin; mode - new GPIO mode.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetGpioMode(Gpba02bPort port, uint8_t pin_mask, Gpba02bGpioMode mode);
 
-    /**
-     * @brief Configure the GPIO mode for a single unified pin.
-     */
+    /*
+    brief : Configure the electrical mode of one GPIO pin.
+    argu in: pin - unified pin identifier; mode - new GPIO mode.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPinMode(Gpba02bPin pin, Gpba02bGpioMode mode);
 
-    /**
-     * @brief Write an 8-bit output value to the entire port buffer register (BUFA/B/C).
-     */
+    /*
+    brief : Replace the entire GPIO port output buffer.
+    argu in: port - target GPIO port; value - 8-bit output buffer value.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t WritePort(Gpba02bPort port, uint8_t value);
 
-    /**
-     * @brief Read the real-time 8-bit pad input state from the port data register (DATA/B/C).
-     */
+    /*
+    brief : Read the current levels on the physical pads of one GPIO port.
+    argu in: port - target GPIO port.
+    argu out: value - 8-bit pad state. Returns ESP_OK or an error code.
+    */
     esp_err_t ReadPort(Gpba02bPort port, uint8_t* value);
 
-    /**
-     * @brief Read the 8-bit output buffer register value (BUFA/B/C) of the port.
-     */
+    /*
+    brief : Read the output buffer without sampling the physical pads.
+    argu in: port - target GPIO port.
+    argu out: value - 8-bit output buffer value. Returns ESP_OK or an error code.
+    */
     esp_err_t ReadPortBuffer(Gpba02bPort port, uint8_t* value);
 
-    /**
-     * @brief Set specific bits high in the port buffer register using hardware OR acceleration.
-     */
+    /*
+    brief : Set selected output buffer bits through the hardware OR operation.
+    argu in: port - target GPIO port; pin_mask - bits to set.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPortMask(Gpba02bPort port, uint8_t pin_mask);
 
-    /**
-     * @brief Clear specific bits low in the port buffer register using hardware AND acceleration.
-     */
+    /*
+    brief : Clear selected output buffer bits through the hardware AND operation.
+    argu in: port - target GPIO port; pin_mask - bits to clear.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ClearPortMask(Gpba02bPort port, uint8_t pin_mask);
 
-    /**
-     * @brief Toggle specific bits in the port buffer register using hardware XOR acceleration.
-     */
+    /*
+    brief : Toggle selected output buffer bits through the hardware XOR operation.
+    argu in: port - target GPIO port; pin_mask - bits to toggle.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t TogglePortMask(Gpba02bPort port, uint8_t pin_mask);
 
-    /**
-     * @brief Set the output logic level (0 or 1) of a single pin according to its configured mode.
-     */
+    /*
+    brief : Set the pin's logical output level according to its configured GPIO mode.
+    argu in: pin - unified pin identifier; level - desired logic level (0 or 1).
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t WritePin(Gpba02bPin pin, uint8_t level);
 
-    /**
-     * @brief Read the input logic level (0 or 1) of a single pin from DATA/B/C.
-     */
+    /*
+    brief : Read the current level of one physical GPIO pad.
+    argu in: pin - unified pin identifier.
+    argu out: level - logic level (0 or 1). Returns ESP_OK or an error code.
+    */
     esp_err_t ReadPin(Gpba02bPin pin, uint8_t* level);
 
-    /**
-     * @brief Toggle the output state of a single pin using hardware XOR acceleration.
-     */
+    /*
+    brief : Toggle one GPIO output.
+    argu in: pin - unified pin identifier.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t TogglePin(Gpba02bPin pin);
 
     // =========================================================================
     // PWM & Constant Current Sink Driver APIs
     // =========================================================================
 
-    /**
-     * @brief Set the PWM clock source divider for Port A or Port C (Register 0x1B).
-     */
+    /*
+    brief : Set the PWM clock divider shared by the channels on one port.
+    argu in: port - GPIO port A or C; clk_div - PWM clock divider.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPwmClockDiv(Gpba02bPort port, Gpba02bPwmClkDiv clk_div);
 
-    /**
-     * @brief Enable or disable PWM output on a single PWM channel (PWM0 ~ PWM15).
-     */
+    /*
+    brief : Enable or disable one pin's PWM output.
+    argu in: channel - PWM channel 0-15; enable - true to enable PWM.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnablePwmChannel(Gpba02bPwmChannel channel, bool enable);
 
-    /**
-     * @brief Enable or disable multiple PWM channels on Port A or Port C via bitmask.
-     */
+    /*
+    brief : Enable or disable a group of PWM outputs on a single port.
+    argu in: port - GPIO port A or C; channel_mask - one bit per selected pin;
+             enable - true to enable PWM.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnablePwmMask(Gpba02bPort port, uint8_t channel_mask, bool enable);
 
-    /**
-     * @brief Set the 256-step PWM duty cycle (0x00 ~ 0xFF) for a PWM channel.
-     */
+    /*
+    brief : Set a raw PWM duty value. On device 1, the PC7 write encodes as 0xFF,
+            so the driver disables software reset before issuing it.
+    argu in: channel - PWM channel 0-15; duty - raw value from 0x00 to 0xFF.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPwmDuty(Gpba02bPwmChannel channel, uint8_t duty);
 
-    /**
-     * @brief Set the PWM duty cycle by percentage (0 ~ 100%) for a PWM channel.
-     */
+    /*
+    brief : Convert a percentage to a raw PWM duty value and apply it.
+    argu in: channel - PWM channel 0-15; duty_percent - percentage, capped at 100.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPwmPercent(Gpba02bPwmChannel channel, uint8_t duty_percent);
 
-    /**
-     * @brief Get the cached PWM duty cycle (0x00 ~ 0xFF) for a PWM channel.
-     */
+    /*
+    brief : Read the cached PWM duty setting without an SPI transaction.
+    argu in: channel - PWM channel 0-15.
+    argu out: Cached raw duty value; 0 if the channel is invalid.
+    */
     uint8_t GetPwmDuty(Gpba02bPwmChannel channel) const;
 
-    /**
-     * @brief Set whether the PWM output duty polarity is inverted via ATTx (Section 5.5.1).
-     */
+    /*
+    brief : Update the PWM output polarity through the pin's attribute bit.
+    argu in: channel - PWM channel 0-15; inverted - true for inverted polarity.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetPwmPolarityInverted(Gpba02bPwmChannel channel, bool inverted);
 
-    /**
-     * @brief Configure the constant current sink function and current level for Port A or Port C.
-     */
+    /*
+    brief : Configure the current sink shared by a port's PWM outputs.
+    argu in: port - GPIO port A or C; enable - true to enable the sink;
+             level - current sink level.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ConfigureCurrentSink(Gpba02bPort port, bool enable, Gpba02bCurrentSinkLevel level);
 
-    /**
-     * @brief Enable PWM channels with constant current sink following the datasheet Section 5.6
-     *        enabling sequence (Unlock -> Enable & select current sink -> Enable PWM -> Wait
-     * 200us).
-     */
+    /*
+    brief : Unlock the controls, set the PWM clock and current sink, enable the selected
+            PWM outputs, and wait 200 us for the current sink to stabilize.
+    argu in: port - GPIO port A or C; channel_mask - one bit per selected pin;
+             level - current sink level; clk_div - PWM clock divider.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ConfigurePwmWithCurrentSink(Gpba02bPort port, uint8_t channel_mask,
                                           Gpba02bCurrentSinkLevel level, Gpba02bPwmClkDiv clk_div);
 
@@ -506,59 +587,82 @@ public:
     // EDGE Interrupt Driver APIs (PA[3:0] inputs, PA4/INTF output)
     // =========================================================================
 
-    /**
-     * @brief Configure the trigger edge and enable state for an interrupt source (PA0 ~ PA3).
-     */
+    /*
+    brief : Set the edge polarity and enable state of one interrupt source.
+    argu in: source - PA0-PA3 interrupt source; edge_type - rising or falling;
+             enable - true to enable the interrupt.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ConfigureEdgeInterrupt(Gpba02bEdgeSource source, Gpba02bEdgeType edge_type,
                                      bool enable);
 
-    /**
-     * @brief Set the trigger edge (rising or falling) for an interrupt source (Register 0x23).
-     */
+    /*
+    brief : Change an interrupt's edge polarity without changing its enable state.
+    argu in: source - PA0-PA3 interrupt source; edge_type - rising or falling.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t SetEdgeTriggerType(Gpba02bEdgeSource source, Gpba02bEdgeType edge_type);
 
-    /**
-     * @brief Enable or disable a single edge interrupt source (Register 0x0B B[3:0]).
-     */
+    /*
+    brief : Enable or disable a single edge interrupt.
+    argu in: source - PA0-PA3 interrupt source; enable - true to enable the interrupt.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnableEdgeInterrupt(Gpba02bEdgeSource source, bool enable);
 
-    /**
-     * @brief Enable or disable multiple edge interrupt sources using a 4-bit mask (B[3:0]).
-     */
+    /*
+    brief : Enable or disable several edge interrupts in one operation.
+    argu in: source_mask - bits 0-3 select PA0-PA3; enable - true to enable those sources.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnableEdgeInterruptMask(uint8_t source_mask, bool enable);
 
-    /**
-     * @brief Read the 4-bit interrupt pending flag mask (bit 0~3 for PA0~PA3) from Register 0x0B.
-     */
+    /*
+    brief : Read the pending edge interrupt flags.
+    argu in: None.
+    argu out: flags - pending mask with bits 0-3 for PA0-PA3.
+              Returns ESP_OK or an error code.
+    */
     esp_err_t GetEdgeInterruptFlags(uint8_t* flags);
 
-    /**
-     * @brief Check whether a specific edge interrupt source is currently triggered.
-     */
+    /*
+    brief : Check the pending flag for one edge interrupt source.
+    argu in: source - PA0-PA3 interrupt source.
+    argu out: triggered - true if the interrupt is pending.
+              Returns ESP_OK or an error code.
+    */
     esp_err_t IsEdgeInterruptTriggered(Gpba02bEdgeSource source, bool* triggered);
 
-    /**
-     * @brief Clear pending interrupt flags specified by a 4-bit mask (bit 0~3 for PA0~PA3).
-     */
+    /*
+    brief : Clear pending flags for the selected edge interrupts.
+    argu in: source_mask - bits 0-3 select PA0-PA3.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ClearEdgeInterruptFlags(uint8_t source_mask);
 
-    /**
-     * @brief Clear the pending interrupt flag for a single edge interrupt source.
-     */
+    /*
+    brief : Clear the pending flag for one edge interrupt.
+    argu in: source - PA0-PA3 interrupt source.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t ClearEdgeInterruptFlag(Gpba02bEdgeSource source);
 
     // =========================================================================
     // CMOS Inverter Driver APIs (Port B shared pins)
     // =========================================================================
 
-    /**
-     * @brief Enable or disable a built-in CMOS inverter channel on Port B (Register 0x23 B[3:0]).
-     */
+    /*
+    brief : Enable or disable one CMOS inverter on Port B.
+    argu in: channel - inverter channel 0-3; enable - true to enable the inverter.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnableCmosInverter(Gpba02bCmosChannel channel, bool enable);
 
-    /**
-     * @brief Enable or disable multiple built-in CMOS inverter channels using a 4-bit mask.
-     */
+    /*
+    brief : Enable or disable multiple CMOS inverters in one operation.
+    argu in: channel_mask - bits 0-3 select the inverters; enable - true to enable them.
+    argu out: ESP_OK or an error code.
+    */
     esp_err_t EnableCmosInverterMask(uint8_t channel_mask, bool enable);
 };
 

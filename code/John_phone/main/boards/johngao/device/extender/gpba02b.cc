@@ -8,9 +8,6 @@
 
 #define TAG "Gpba02b"
 
-/**
- * @brief Construct the Gpba02b device driver using default board SPI configuration.
- */
 Gpba02b::Gpba02b(Gpba02bDeviceId device_id) {
     device_id_ = device_id;
 
@@ -26,17 +23,11 @@ Gpba02b::Gpba02b(Gpba02bDeviceId device_id) {
     ESP_ERROR_CHECK(Attach(spi_cfg));
 }
 
-/**
- * @brief Construct the Gpba02b device driver with a custom SpiDeviceConfig.
- */
 Gpba02b::Gpba02b(const SpiDeviceConfig& spi_cfg, Gpba02bDeviceId device_id) {
     device_id_ = device_id;
     ESP_ERROR_CHECK(Attach(spi_cfg));
 }
 
-/**
- * @brief Build the 8-bit SPI command byte from R/W flag, device ID, and 6-bit address.
- */
 uint8_t Gpba02b::BuildCommandByte(bool is_write, uint8_t reg_addr) const {
     uint8_t cmd = reg_addr & GPBA02B_CMD_ADDR_MASK;
     if (is_write) {
@@ -48,9 +39,6 @@ uint8_t Gpba02b::BuildCommandByte(bool is_write, uint8_t reg_addr) const {
     return cmd;
 }
 
-/**
- * @brief Ensure the GPBA02B new function registers (0x03/0x07) are unlocked.
- */
 esp_err_t Gpba02b::EnsureNewFunctionsUnlocked() {
     if (func_unlocked_) {
         return ESP_OK;
@@ -58,9 +46,6 @@ esp_err_t Gpba02b::EnsureNewFunctionsUnlocked() {
     return EnableNewFunctions();
 }
 
-/**
- * @brief Get the BUFx register address for the specified port.
- */
 esp_err_t Gpba02b::GetPortBufReg(Gpba02bPort port, uint8_t* reg_addr) {
     ESP_RETURN_ON_FALSE(reg_addr != nullptr, ESP_ERR_INVALID_ARG, TAG, "reg_addr is null");
     switch (port) {
@@ -78,9 +63,6 @@ esp_err_t Gpba02b::GetPortBufReg(Gpba02bPort port, uint8_t* reg_addr) {
     }
 }
 
-/**
- * @brief Get the DIRx register address for the specified port.
- */
 esp_err_t Gpba02b::GetPortDirReg(Gpba02bPort port, uint8_t* reg_addr) {
     ESP_RETURN_ON_FALSE(reg_addr != nullptr, ESP_ERR_INVALID_ARG, TAG, "reg_addr is null");
     switch (port) {
@@ -98,9 +80,6 @@ esp_err_t Gpba02b::GetPortDirReg(Gpba02bPort port, uint8_t* reg_addr) {
     }
 }
 
-/**
- * @brief Get the ATTx register address for the specified port.
- */
 esp_err_t Gpba02b::GetPortAttReg(Gpba02bPort port, uint8_t* reg_addr) {
     ESP_RETURN_ON_FALSE(reg_addr != nullptr, ESP_ERR_INVALID_ARG, TAG, "reg_addr is null");
     switch (port) {
@@ -118,9 +97,6 @@ esp_err_t Gpba02b::GetPortAttReg(Gpba02bPort port, uint8_t* reg_addr) {
     }
 }
 
-/**
- * @brief Get the DATx register address for the specified port.
- */
 esp_err_t Gpba02b::GetPortDatReg(Gpba02bPort port, uint8_t* reg_addr) {
     ESP_RETURN_ON_FALSE(reg_addr != nullptr, ESP_ERR_INVALID_ARG, TAG, "reg_addr is null");
     switch (port) {
@@ -138,9 +114,6 @@ esp_err_t Gpba02b::GetPortDatReg(Gpba02bPort port, uint8_t* reg_addr) {
     }
 }
 
-/**
- * @brief Get the duty control register address for the specified PWM channel.
- */
 esp_err_t Gpba02b::GetPwmDutyReg(Gpba02bPwmChannel channel, uint8_t* reg_addr) {
     ESP_RETURN_ON_FALSE(reg_addr != nullptr, ESP_ERR_INVALID_ARG, TAG, "reg_addr is null");
     switch (channel) {
@@ -197,9 +170,6 @@ esp_err_t Gpba02b::GetPwmDutyReg(Gpba02bPwmChannel channel, uint8_t* reg_addr) {
     }
 }
 
-/**
- * @brief Convert a unified Gpba02bPin into its port and bit index (0~7).
- */
 esp_err_t Gpba02b::DecodePin(Gpba02bPin pin, Gpba02bPort* port, uint8_t* bit_index) {
     ESP_RETURN_ON_FALSE(port != nullptr && bit_index != nullptr, ESP_ERR_INVALID_ARG, TAG,
                         "Null output pointer");
@@ -212,18 +182,12 @@ esp_err_t Gpba02b::DecodePin(Gpba02bPin pin, Gpba02bPort* port, uint8_t* bit_ind
     return ESP_OK;
 }
 
-/**
- * @brief Write an 8-bit value to a 6-bit GPBA02B register address.
- */
 esp_err_t Gpba02b::WriteRegister(uint8_t reg_addr, uint8_t data) {
     ESP_RETURN_ON_FALSE(reg_addr <= GPBA02B_CMD_ADDR_MASK, ESP_ERR_INVALID_ARG, TAG,
                         "Invalid register address 0x%02X", reg_addr);
     return WriteFrame16(BuildCommandByte(true, reg_addr), data);
 }
 
-/**
- * @brief Read an 8-bit value from a 6-bit GPBA02B register address.
- */
 esp_err_t Gpba02b::ReadRegister(uint8_t reg_addr, uint8_t* data) {
     ESP_RETURN_ON_FALSE(data != nullptr, ESP_ERR_INVALID_ARG, TAG, "data pointer is null");
     ESP_RETURN_ON_FALSE(reg_addr <= GPBA02B_CMD_ADDR_MASK, ESP_ERR_INVALID_ARG, TAG,
@@ -231,10 +195,6 @@ esp_err_t Gpba02b::ReadRegister(uint8_t reg_addr, uint8_t* data) {
     return TransferFrame16(BuildCommandByte(false, reg_addr), 0x00, nullptr, data);
 }
 
-/**
- * @brief Execute a hardware-accelerated bitwise operation (Write/AND/OR/XOR)
- *        on a base I/O register (BUFA/B/C, DIRA/B/C, or ATTA/B/C).
- */
 esp_err_t Gpba02b::WriteRegisterBitOp(uint8_t base_reg_addr, Gpba02bBitOp bit_op, uint8_t data) {
     ESP_RETURN_ON_FALSE(base_reg_addr <= GPBA02B_REG_ATTC, ESP_ERR_INVALID_ARG, TAG,
                         "Invalid base I/O register 0x%02X", base_reg_addr);
@@ -243,9 +203,6 @@ esp_err_t Gpba02b::WriteRegisterBitOp(uint8_t base_reg_addr, Gpba02bBitOp bit_op
     return WriteRegister(target_reg, data);
 }
 
-/**
- * @brief Send the 0xFF software reset command to reset all GPBA02B registers to default.
- */
 esp_err_t Gpba02b::SoftwareReset() {
     esp_err_t err = WriteFrame16(GPBA02B_CMD_SW_RESET, 0x00);
     if (err == ESP_OK) {
@@ -262,10 +219,6 @@ esp_err_t Gpba02b::SoftwareReset() {
     return err;
 }
 
-/**
- * @brief Execute the mandatory unlock sequence (0x03=0x55, 0x07=0xAA twice)
- *        to enable PWMIO, Constant Current Sink, Edge Interrupt, and CMOS registers.
- */
 esp_err_t Gpba02b::EnableNewFunctions() {
     ESP_RETURN_ON_ERROR(WriteRegister(GPBA02B_REG_FUNC_EN0, GPBA02B_FUNC_EN0_KEY), TAG,
                         "Failed unlock step 1 (0x03=0x55)");
@@ -280,10 +233,6 @@ esp_err_t Gpba02b::EnableNewFunctions() {
     return ESP_OK;
 }
 
-/**
- * @brief Enable or disable the 0xFF software reset command (Register 0x13 Bit 7).
- *        Must be disabled before writing PC7 PWM duty when Device ID is 1.
- */
 esp_err_t Gpba02b::SetSoftwareResetDisabled(bool disabled) {
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 
@@ -300,9 +249,6 @@ esp_err_t Gpba02b::SetSoftwareResetDisabled(bool disabled) {
     return ESP_OK;
 }
 
-/**
- * @brief Configure the GPIO mode for one or more pins on a port using a bitmask.
- */
 esp_err_t Gpba02b::SetGpioMode(Gpba02bPort port, uint8_t pin_mask, Gpba02bGpioMode mode) {
     if (pin_mask == 0) {
         return ESP_OK;
@@ -383,9 +329,6 @@ esp_err_t Gpba02b::SetGpioMode(Gpba02bPort port, uint8_t pin_mask, Gpba02bGpioMo
     return ESP_OK;
 }
 
-/**
- * @brief Configure the GPIO mode for a single unified pin.
- */
 esp_err_t Gpba02b::SetPinMode(Gpba02bPin pin, Gpba02bGpioMode mode) {
     Gpba02bPort port = kGpba02bPortA;
     uint8_t bit_index = 0;
@@ -393,63 +336,42 @@ esp_err_t Gpba02b::SetPinMode(Gpba02bPin pin, Gpba02bGpioMode mode) {
     return SetGpioMode(port, static_cast<uint8_t>(1U << bit_index), mode);
 }
 
-/**
- * @brief Write an 8-bit output value to the entire port buffer register (BUFA/B/C).
- */
 esp_err_t Gpba02b::WritePort(Gpba02bPort port, uint8_t value) {
     uint8_t buf_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortBufReg(port, &buf_reg), TAG, "Invalid port");
     return WriteRegister(buf_reg, value);
 }
 
-/**
- * @brief Read the real-time 8-bit pad input state from the port data register (DATA/B/C).
- */
 esp_err_t Gpba02b::ReadPort(Gpba02bPort port, uint8_t* value) {
     uint8_t dat_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortDatReg(port, &dat_reg), TAG, "Invalid port");
     return ReadRegister(dat_reg, value);
 }
 
-/**
- * @brief Read the 8-bit output buffer register value (BUFA/B/C) of the port.
- */
 esp_err_t Gpba02b::ReadPortBuffer(Gpba02bPort port, uint8_t* value) {
     uint8_t buf_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortBufReg(port, &buf_reg), TAG, "Invalid port");
     return ReadRegister(buf_reg, value);
 }
 
-/**
- * @brief Set specific bits high in the port buffer register using hardware OR acceleration.
- */
 esp_err_t Gpba02b::SetPortMask(Gpba02bPort port, uint8_t pin_mask) {
     uint8_t buf_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortBufReg(port, &buf_reg), TAG, "Invalid port");
     return WriteRegisterBitOp(buf_reg, kGpba02bBitOpOr, pin_mask);
 }
 
-/**
- * @brief Clear specific bits low in the port buffer register using hardware AND acceleration.
- */
 esp_err_t Gpba02b::ClearPortMask(Gpba02bPort port, uint8_t pin_mask) {
     uint8_t buf_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortBufReg(port, &buf_reg), TAG, "Invalid port");
     return WriteRegisterBitOp(buf_reg, kGpba02bBitOpAnd, static_cast<uint8_t>(~pin_mask));
 }
 
-/**
- * @brief Toggle specific bits in the port buffer register using hardware XOR acceleration.
- */
 esp_err_t Gpba02b::TogglePortMask(Gpba02bPort port, uint8_t pin_mask) {
     uint8_t buf_reg = 0;
     ESP_RETURN_ON_ERROR(GetPortBufReg(port, &buf_reg), TAG, "Invalid port");
     return WriteRegisterBitOp(buf_reg, kGpba02bBitOpXor, pin_mask);
 }
 
-/**
- * @brief Set the output logic level (0 or 1) of a single pin according to its configured mode.
- */
 esp_err_t Gpba02b::WritePin(Gpba02bPin pin, uint8_t level) {
     Gpba02bPort port = kGpba02bPortA;
     uint8_t bit_index = 0;
@@ -502,9 +424,6 @@ esp_err_t Gpba02b::WritePin(Gpba02bPin pin, uint8_t level) {
     }
 }
 
-/**
- * @brief Read the input logic level (0 or 1) of a single pin from DATA/B/C.
- */
 esp_err_t Gpba02b::ReadPin(Gpba02bPin pin, uint8_t* level) {
     ESP_RETURN_ON_FALSE(level != nullptr, ESP_ERR_INVALID_ARG, TAG, "level pointer is null");
 
@@ -518,9 +437,6 @@ esp_err_t Gpba02b::ReadPin(Gpba02bPin pin, uint8_t* level) {
     return ESP_OK;
 }
 
-/**
- * @brief Toggle the output state of a single pin using hardware XOR acceleration.
- */
 esp_err_t Gpba02b::TogglePin(Gpba02bPin pin) {
     Gpba02bPort port = kGpba02bPortA;
     uint8_t bit_index = 0;
@@ -543,9 +459,6 @@ esp_err_t Gpba02b::TogglePin(Gpba02bPin pin) {
     }
 }
 
-/**
- * @brief Set the PWM clock source divider for Port A or Port C (Register 0x1B).
- */
 esp_err_t Gpba02b::SetPwmClockDiv(Gpba02bPort port, Gpba02bPwmClkDiv clk_div) {
     ESP_RETURN_ON_FALSE(clk_div <= kGpba02bPwmClkDiv256, ESP_ERR_INVALID_ARG, TAG,
                         "Invalid PWM clock divider %u", static_cast<unsigned>(clk_div));
@@ -576,9 +489,6 @@ esp_err_t Gpba02b::SetPwmClockDiv(Gpba02bPort port, Gpba02bPwmClkDiv clk_div) {
     return ESP_OK;
 }
 
-/**
- * @brief Enable or disable PWM output on a single PWM channel (PWM0 ~ PWM15).
- */
 esp_err_t Gpba02b::EnablePwmChannel(Gpba02bPwmChannel channel, bool enable) {
     uint8_t raw_ch = static_cast<uint8_t>(channel);
     ESP_RETURN_ON_FALSE(raw_ch < GPBA02B_PWM_CHANNEL_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -591,9 +501,6 @@ esp_err_t Gpba02b::EnablePwmChannel(Gpba02bPwmChannel channel, bool enable) {
                          static_cast<uint8_t>(1U << (raw_ch - GPBA02B_PINS_PER_PORT)), enable);
 }
 
-/**
- * @brief Enable or disable multiple PWM channels on Port A or Port C via bitmask.
- */
 esp_err_t Gpba02b::EnablePwmMask(Gpba02bPort port, uint8_t channel_mask, bool enable) {
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 
@@ -620,16 +527,11 @@ esp_err_t Gpba02b::EnablePwmMask(Gpba02bPort port, uint8_t channel_mask, bool en
     }
 }
 
-/**
- * @brief Set the 256-step PWM duty cycle (0x00 ~ 0xFF) for a PWM channel.
- */
 esp_err_t Gpba02b::SetPwmDuty(Gpba02bPwmChannel channel, uint8_t duty) {
     uint8_t duty_reg = 0;
     ESP_RETURN_ON_ERROR(GetPwmDutyReg(channel, &duty_reg), TAG, "Invalid PWM channel");
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 
-    // Per datasheet Section 5.9: when Device=1, writing PC7 duty (0x3F) produces command byte 0xFF.
-    // Software reset must be disabled first so writing 0x3F does not reset the chip.
     if (device_id_ == kGpba02bDevice1 && channel == kGpba02bPwm15 &&
         (cr_swrst_ctrl_ & GPBA02B_SWRST_DISABLE_BIT) == 0) {
         ESP_RETURN_ON_ERROR(SetSoftwareResetDisabled(true), TAG,
@@ -641,9 +543,6 @@ esp_err_t Gpba02b::SetPwmDuty(Gpba02bPwmChannel channel, uint8_t duty) {
     return ESP_OK;
 }
 
-/**
- * @brief Set the PWM duty cycle by percentage (0 ~ 100%) for a PWM channel.
- */
 esp_err_t Gpba02b::SetPwmPercent(Gpba02bPwmChannel channel, uint8_t duty_percent) {
     uint8_t duty_raw = 0xFF;
     if (duty_percent < 100) {
@@ -652,9 +551,6 @@ esp_err_t Gpba02b::SetPwmPercent(Gpba02bPwmChannel channel, uint8_t duty_percent
     return SetPwmDuty(channel, duty_raw);
 }
 
-/**
- * @brief Get the cached PWM duty cycle (0x00 ~ 0xFF) for a PWM channel.
- */
 uint8_t Gpba02b::GetPwmDuty(Gpba02bPwmChannel channel) const {
     uint8_t raw_ch = static_cast<uint8_t>(channel);
     if (raw_ch >= GPBA02B_PWM_CHANNEL_COUNT) {
@@ -663,9 +559,6 @@ uint8_t Gpba02b::GetPwmDuty(Gpba02bPwmChannel channel) const {
     return pwm_duty_[raw_ch];
 }
 
-/**
- * @brief Set whether the PWM output duty polarity is inverted via ATTx (Section 5.5.1).
- */
 esp_err_t Gpba02b::SetPwmPolarityInverted(Gpba02bPwmChannel channel, bool inverted) {
     uint8_t raw_ch = static_cast<uint8_t>(channel);
     ESP_RETURN_ON_FALSE(raw_ch < GPBA02B_PWM_CHANNEL_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -680,9 +573,6 @@ esp_err_t Gpba02b::SetPwmPolarityInverted(Gpba02bPwmChannel channel, bool invert
     return WriteRegisterBitOp(att_reg, kGpba02bBitOpAnd, static_cast<uint8_t>(~bit_mask));
 }
 
-/**
- * @brief Configure the constant current sink function and current level for Port A or Port C.
- */
 esp_err_t Gpba02b::ConfigureCurrentSink(Gpba02bPort port, bool enable,
                                         Gpba02bCurrentSinkLevel level) {
     ESP_RETURN_ON_FALSE(level <= kGpba02bCurrentSink7mA, ESP_ERR_INVALID_ARG, TAG,
@@ -719,10 +609,6 @@ esp_err_t Gpba02b::ConfigureCurrentSink(Gpba02bPort port, bool enable,
     return ESP_OK;
 }
 
-/**
- * @brief Enable PWM channels with constant current sink following the datasheet Section 5.6
- *        enabling sequence (Unlock -> Enable & select current sink -> Enable PWM -> Wait 200us).
- */
 esp_err_t Gpba02b::ConfigurePwmWithCurrentSink(Gpba02bPort port, uint8_t channel_mask,
                                                Gpba02bCurrentSinkLevel level,
                                                Gpba02bPwmClkDiv clk_div) {
@@ -737,9 +623,6 @@ esp_err_t Gpba02b::ConfigurePwmWithCurrentSink(Gpba02bPort port, uint8_t channel
     return ESP_OK;
 }
 
-/**
- * @brief Configure the trigger edge and enable state for an interrupt source (PA0 ~ PA3).
- */
 esp_err_t Gpba02b::ConfigureEdgeInterrupt(Gpba02bEdgeSource source, Gpba02bEdgeType edge_type,
                                           bool enable) {
     ESP_RETURN_ON_ERROR(SetEdgeTriggerType(source, edge_type), TAG,
@@ -747,9 +630,6 @@ esp_err_t Gpba02b::ConfigureEdgeInterrupt(Gpba02bEdgeSource source, Gpba02bEdgeT
     return EnableEdgeInterrupt(source, enable);
 }
 
-/**
- * @brief Set the trigger edge (rising or falling) for an interrupt source (Register 0x23).
- */
 esp_err_t Gpba02b::SetEdgeTriggerType(Gpba02bEdgeSource source, Gpba02bEdgeType edge_type) {
     uint8_t raw_src = static_cast<uint8_t>(source);
     ESP_RETURN_ON_FALSE(raw_src < GPBA02B_EDGE_SOURCE_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -776,9 +656,6 @@ esp_err_t Gpba02b::SetEdgeTriggerType(Gpba02bEdgeSource source, Gpba02bEdgeType 
     return ESP_OK;
 }
 
-/**
- * @brief Enable or disable a single edge interrupt source (Register 0x0B B[3:0]).
- */
 esp_err_t Gpba02b::EnableEdgeInterrupt(Gpba02bEdgeSource source, bool enable) {
     uint8_t raw_src = static_cast<uint8_t>(source);
     ESP_RETURN_ON_FALSE(raw_src < GPBA02B_EDGE_SOURCE_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -786,9 +663,6 @@ esp_err_t Gpba02b::EnableEdgeInterrupt(Gpba02bEdgeSource source, bool enable) {
     return EnableEdgeInterruptMask(static_cast<uint8_t>(1U << raw_src), enable);
 }
 
-/**
- * @brief Enable or disable multiple edge interrupt sources using a 4-bit mask (B[3:0]).
- */
 esp_err_t Gpba02b::EnableEdgeInterruptMask(uint8_t source_mask, bool enable) {
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 
@@ -802,9 +676,6 @@ esp_err_t Gpba02b::EnableEdgeInterruptMask(uint8_t source_mask, bool enable) {
     return ESP_OK;
 }
 
-/**
- * @brief Read the 4-bit interrupt pending flag mask (bit 0~3 for PA0~PA3) from Register 0x0B.
- */
 esp_err_t Gpba02b::GetEdgeInterruptFlags(uint8_t* flags) {
     ESP_RETURN_ON_FALSE(flags != nullptr, ESP_ERR_INVALID_ARG, TAG, "flags pointer is null");
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
@@ -816,9 +687,6 @@ esp_err_t Gpba02b::GetEdgeInterruptFlags(uint8_t* flags) {
     return ESP_OK;
 }
 
-/**
- * @brief Check whether a specific edge interrupt source is currently triggered.
- */
 esp_err_t Gpba02b::IsEdgeInterruptTriggered(Gpba02bEdgeSource source, bool* triggered) {
     ESP_RETURN_ON_FALSE(triggered != nullptr, ESP_ERR_INVALID_ARG, TAG,
                         "triggered pointer is null");
@@ -832,9 +700,6 @@ esp_err_t Gpba02b::IsEdgeInterruptTriggered(Gpba02bEdgeSource source, bool* trig
     return ESP_OK;
 }
 
-/**
- * @brief Clear pending interrupt flags specified by a 4-bit mask (bit 0~3 for PA0~PA3).
- */
 esp_err_t Gpba02b::ClearEdgeInterruptFlags(uint8_t source_mask) {
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 
@@ -843,9 +708,6 @@ esp_err_t Gpba02b::ClearEdgeInterruptFlags(uint8_t source_mask) {
     return WriteRegister(GPBA02B_REG_INT_CTRL, reg_val);
 }
 
-/**
- * @brief Clear the pending interrupt flag for a single edge interrupt source.
- */
 esp_err_t Gpba02b::ClearEdgeInterruptFlag(Gpba02bEdgeSource source) {
     uint8_t raw_src = static_cast<uint8_t>(source);
     ESP_RETURN_ON_FALSE(raw_src < GPBA02B_EDGE_SOURCE_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -853,9 +715,6 @@ esp_err_t Gpba02b::ClearEdgeInterruptFlag(Gpba02bEdgeSource source) {
     return ClearEdgeInterruptFlags(static_cast<uint8_t>(1U << raw_src));
 }
 
-/**
- * @brief Enable or disable a built-in CMOS inverter channel on Port B (Register 0x23 B[3:0]).
- */
 esp_err_t Gpba02b::EnableCmosInverter(Gpba02bCmosChannel channel, bool enable) {
     uint8_t raw_ch = static_cast<uint8_t>(channel);
     ESP_RETURN_ON_FALSE(raw_ch < GPBA02B_CMOS_CHANNEL_COUNT, ESP_ERR_INVALID_ARG, TAG,
@@ -863,9 +722,6 @@ esp_err_t Gpba02b::EnableCmosInverter(Gpba02bCmosChannel channel, bool enable) {
     return EnableCmosInverterMask(static_cast<uint8_t>(1U << raw_ch), enable);
 }
 
-/**
- * @brief Enable or disable multiple built-in CMOS inverter channels using a 4-bit mask.
- */
 esp_err_t Gpba02b::EnableCmosInverterMask(uint8_t channel_mask, bool enable) {
     ESP_RETURN_ON_ERROR(EnsureNewFunctionsUnlocked(), TAG, "Failed to unlock new functions");
 

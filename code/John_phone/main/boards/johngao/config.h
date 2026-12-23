@@ -2,6 +2,7 @@
 #define _BOARD_CONFIG_H_
 
 #include <driver/gpio.h>
+#include "sdkconfig.h"
 
 // clang-format off
 
@@ -18,11 +19,20 @@
 #define I2S_DO_IO                               (GPIO_NUM_38)
 #define I2S_DI_IO                               (GPIO_NUM_NC)
 
-// Shared SPI2 bus configuration (shared by LCD and SD card)
+// LCD SPI2 bus configuration
 #define SPI2_BUS_HOST                           (SPI2_HOST)
+#if defined(CONFIG_BOARD_TYPE_JOHNGAO_N8R2)
 #define SPI2_SCK_PIN                            (GPIO_NUM_36)
 #define SPI2_MOSI_PIN                           (GPIO_NUM_35)
 #define SPI2_MISO_PIN                           (GPIO_NUM_37)
+#elif defined(CONFIG_BOARD_TYPE_JOHNGAO_N16R8)
+// GPIO35-37 are reserved for octal PSRAM; the LCD does not connect MISO.
+#define SPI2_SCK_PIN                            (GPIO_NUM_13)
+#define SPI2_MOSI_PIN                           (GPIO_NUM_12)
+#define SPI2_MISO_PIN                           (GPIO_NUM_NC)
+#else
+#error "Select a JohnGao hardware variant"
+#endif
 #define SPI2_MAX_TRANSFER_SZ                    (320 * 480 * sizeof(uint16_t))
 
 // Shared SPI3 bus configuration (shared by GPBA02B and RC522)

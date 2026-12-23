@@ -13,30 +13,41 @@ private:
     esp_lcd_panel_handle_t panel_ = nullptr;
     lv_display_t* lvgl_display_ = nullptr;
 
-    /**
-     * @brief Perform hardware reset on the LCD panel via GPBA02B PA5 (LCD_RESET).
-     */
+    /*
+    brief : Reset the LCD through GPBA02B PA5 (LCD_RESET), if the extender is present.
+    argu in: None.
+    argu out: None.
+    */
     void HardwareReset();
 
-    /**
-     * @brief Initialize the ST7365P/ST7796 LCD driver and register the LVGL display.
-     */
+    /*
+    brief : Start the panel and register its LVGL display. The custom init sequence sets
+            COLMOD to RGB565 without overwriting the ST7365P factory OTP settings.
+    argu in: None.
+    argu out: None.
+    */
     void InitializeLcdDisplay();
 
 public:
-    /**
-     * @brief Construct the St7796Lcd device and attach to the shared SPI bus.
-     */
+    /*
+    brief : Attach the panel to the shared SPI bus and initialize the display.
+    argu in: extender - optional GPIO extender used for hardware reset.
+    argu out: None.
+    */
     explicit St7796Lcd(Gpba02b* extender = nullptr);
 
-    /**
-     * @brief Destroy the St7796Lcd device.
-     */
+    /*
+    brief : Destroy the LCD wrapper and release the base SPI panel I/O handle.
+    argu in: None.
+    argu out: None.
+    */
     ~St7796Lcd() override = default;
 
-    /**
-     * @brief Get the underlying LVGL display pointer.
-     */
+    /*
+    brief : Access the registered LVGL display.
+    argu in: None.
+    argu out: Non-owning display pointer, or nullptr if registration failed.
+    */
     lv_display_t* GetLvglDisplay() const;
 };
 

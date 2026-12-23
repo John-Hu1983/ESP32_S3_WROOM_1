@@ -10,15 +10,10 @@
 
 #define TAG "St7796Lcd"
 
-// Custom init sequence matching AI_Profile's st7365p_panel_init:
-// Keep ST7365P factory OTP registers intact and only set COLMOD (0x3A = 0x55).
 static const st7796_lcd_init_cmd_t kSt7365pInitCmds[] = {
     {0x3A, (uint8_t[]){0x55}, 1, 0},
 };
 
-/**
- * @brief Construct the St7796Lcd device and attach to the shared SPI bus.
- */
 St7796Lcd::St7796Lcd(Gpba02b* extender) {
     extender_ = extender;
 
@@ -37,9 +32,6 @@ St7796Lcd::St7796Lcd(Gpba02b* extender) {
     InitializeLcdDisplay();
 }
 
-/**
- * @brief Perform hardware reset on the LCD panel via GPBA02B PA5 (LCD_RESET).
- */
 void St7796Lcd::HardwareReset() {
     if (extender_ == nullptr) {
         ESP_LOGW(TAG, "Extender is null, skipping LCD hardware reset on PA5");
@@ -56,9 +48,6 @@ void St7796Lcd::HardwareReset() {
     vTaskDelay(pdMS_TO_TICKS(120));
 }
 
-/**
- * @brief Initialize the ST7365P/ST7796 LCD driver and create the SpiLcdDisplay instance.
- */
 void St7796Lcd::InitializeLcdDisplay() {
     ESP_LOGI(TAG, "Install ST7365P/ST7796 LCD driver");
     st7796_vendor_config_t vendor_config = {};
@@ -123,7 +112,4 @@ void St7796Lcd::InitializeLcdDisplay() {
     }
 }
 
-/**
- * @brief Get the underlying LVGL display pointer.
- */
 lv_display_t* St7796Lcd::GetLvglDisplay() const { return lvgl_display_; }

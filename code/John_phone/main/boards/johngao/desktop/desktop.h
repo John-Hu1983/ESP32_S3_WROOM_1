@@ -4,6 +4,9 @@
 #include "png/png_decoder.h"
 
 #include <esp_err.h>
+#include <esp_event_base.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
 #include <lvgl.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -46,9 +49,11 @@ struct DesktopAppItem {
     const char* card_description;
 };
 
-/**
- * @brief Callback signature invoked when a desktop app or card is activated.
- */
+/*
+brief : Notify the caller when a desktop app is selected.
+argu in: app_id - selected app; user_ctx - caller context from registration.
+argu out: None.
+*/
 typedef void (*DesktopAppActivateCallback)(DesktopAppId app_id, void* user_ctx);
 
 /**
@@ -59,9 +64,8 @@ class Desktop {
 private:
     bool initialized_ = false;
     int selected_app_index_ = -1;
-    uint8_t last_btn_up_ = 1;
-    uint8_t last_btn_dn_ = 1;
     uint32_t tick_acc_ms_ = 0;
+    QueueHandle_t button_clicks_ = nullptr;
 
     DesktopAppActivateCallback app_cb_ = nullptr;
     void* app_cb_ctx_ = nullptr;
@@ -121,133 +125,207 @@ private:
     lv_obj_t* bottom_pill_label_ = nullptr;
     lv_obj_t* bottom_indicator_ = nullptr;
 
-    /**
-     * @brief Private constructor to enforce singleton usage.
-     */
+    /*
+    brief : Create the desktop singleton before building its widgets.
+    argu in: None.
+    argu out: None.
+    */
     Desktop() = default;
 
-    /**
-     * @brief Destroy the Desktop instance.
-     */
+    /*
+    brief : Destroy the desktop singleton.
+    argu in: None.
+    argu out: None.
+    */
     ~Desktop() = default;
 
-    /**
-     * @brief Build the layered dark navy background and decorative glow arcs.
-     */
+    /*
+    brief : Build the layered navy background and its decorative glow.
+    argu in: None.
+    argu out: None.
+    */
     void BuildBackground();
 
-    /**
-     * @brief Build the top status bar (ESP32-S3, Wi-Fi, Bluetooth, Battery).
-     */
+    /*
+    brief : Build the top status bar with the board title, Wi-Fi, Bluetooth, and battery.
+    argu in: None.
+    argu out: None.
+    */
     void BuildTopStatusBar();
 
-    /**
-     * @brief Build the large clock, date, and "Make Ideas Real" header area.
-     */
+    /*
+    brief : Build the header with the clock, date, and slogan.
+    argu in: None.
+    argu out: None.
+    */
     void BuildClockAndHeader();
 
-    /**
-     * @brief Build the Camera Live preview card and its interactive overlay controls.
-     */
+    /*
+    brief : Build the camera preview card, its image widget, and the overlay controls.
+    argu in: None.
+    argu out: None.
+    */
     void BuildCameraCard();
 
-    /**
-     * @brief Build the Weather card widget (icon, temperature, city, range).
-     */
+    /*
+    brief : Build the weather card with its icon, temperature, city, and range.
+    argu in: None.
+    argu out: None.
+    */
     void BuildWeatherCard();
 
-    /**
-     * @brief Build the Printer status card widget (status dot, paper, temperature).
-     */
+    /*
+    brief : Build the printer card with its status, paper, and temperature indicators.
+    argu in: None.
+    argu out: None.
+    */
     void BuildPrinterCard();
 
-    /**
-     * @brief Build the 2x4 application icon button grid and labels.
-     */
+    /*
+    brief : Build the 2x4 grid of app buttons and labels.
+    argu in: None.
+    argu out: None.
+    */
     void BuildAppGrid();
 
-    /**
-     * @brief Build the bottom rounded pill bar and home indicator line.
-     */
+    /*
+    brief : Build the bottom pill bar and home indicator.
+    argu in: None.
+    argu out: None.
+    */
     void BuildBottomPill();
 
-    /**
-     * @brief Apply visual selection state to the app grid buttons.
-     */
+    /*
+    brief : Highlight the selected app tile and reset the other tiles.
+    argu in: None.
+    argu out: None.
+    */
     void UpdateAppSelectionVisuals();
 
-    /**
-     * @brief Decode the selected app's PNG from the assets partition and update the card UI.
-     */
+    /*
+    brief : Set the feature card text and load the selected app's PNG preview.
+    argu in: app_index - app grid index; invalid indices fall back to Camera.
+    argu out: None.
+    */
     void UpdateFeatureCardForApp(int app_index);
 
-    /**
-     * @brief Poll board UP/DOWN buttons via GPBA02B and update clock/status periodically.
-     */
+    /*
+    brief : Apply one pending button click on the LVGL task and refresh the clock and date.
+    argu in: None.
+    argu out: None.
+    */
     void HandlePeriodicTick();
 
-    /**
-     * @brief Static LVGL timer callback forwarding to HandlePeriodicTick.
-     */
+    /*
+    brief : Hand an UP or DOWN click from the signal task to the LVGL task.
+    argu in: context - desktop instance; base and event_id - signal topic;
+             data - button event payload, valid only during the callback.
+    argu out: None.
+    */
+    static void _desktop_on_button_event(void* context, esp_event_base_t base, int32_t event_id,
+                                         void* data);
+
+    /*
+    brief : Dispatch an LVGL timer tick to the desktop that created it.
+    argu in: timer - LVGL timer carrying the desktop pointer as user data.
+    argu out: None.
+    */
     static void LvglTimerCallback(lv_timer_t* timer);
 
-    /**
-     * @brief Static LVGL button click callback for the 8 app grid tiles.
-     */
+    /*
+    brief : Select the app tile clicked in the LVGL grid.
+    argu in: event - click event carrying the tile index as user data.
+    argu out: None.
+    */
     static void LvglAppBtnClickCallback(lv_event_t* event);
 
 public:
+    /*
+    brief : Prevent creation of a second desktop by copying the singleton.
+    argu in: Source desktop.
+    argu out: None; this constructor is deleted.
+    */
     Desktop(const Desktop&) = delete;
+
+    /*
+    brief : Prevent replacement of the singleton by copy assignment.
+    argu in: Source desktop.
+    argu out: None; this operator is deleted.
+    */
     Desktop& operator=(const Desktop&) = delete;
 
-    /**
-     * @brief Return the global singleton Desktop instance.
-     */
+    /*
+    brief : Access the board-wide desktop.
+    argu in: None.
+    argu out: Reference to the desktop singleton.
+    */
     static Desktop& GetInstance();
 
-    /**
-     * @brief Initialize and render the Desktop control center on the active LVGL display.
-     */
+    /*
+    brief : Subscribe to button events, load the desktop, and start its LVGL timer.
+    argu in: None.
+    argu out: ESP_OK or an error code if the button subscription cannot be prepared.
+    */
     esp_err_t Initialize();
 
-    /**
-     * @brief Register a callback invoked when an app icon is selected/activated.
-     */
+    /*
+    brief : Register a callback for app selection.
+    argu in: cb - callback, or nullptr to unregister; user_ctx - context passed to cb.
+    argu out: None.
+    */
     void SetAppActivateCallback(DesktopAppActivateCallback cb, void* user_ctx);
 
-    /**
-     * @brief Select a specific app icon in the 2x4 grid (-1 to clear selection).
-     */
+    /*
+    brief : Update the selected tile and feature card, and notify the registered callback.
+    argu in: app_index - grid index from 0 to 7, or -1 to clear the selection.
+    argu out: None.
+    */
     void SelectApp(int app_index);
 
-    /**
-     * @brief Update the clock and date strings displayed on the desktop header.
-     */
+    /*
+    brief : Update the clock and date labels in the desktop header.
+    argu in: time_str, date_str - display text; nullptr leaves that label unchanged.
+    argu out: None.
+    */
     void SetClockAndDate(const char* time_str, const char* date_str);
 
-    /**
-     * @brief Update the battery percentage and Wi-Fi connection state in the top status bar.
-     */
+    /*
+    brief : Update the battery, Wi-Fi, and Bluetooth indicators.
+    argu in: battery_percent - charge percentage, capped at 100;
+             wifi_connected, bt_connected - current connection states.
+    argu out: None.
+    */
     void SetSystemStatus(uint8_t battery_percent, bool wifi_connected, bool bt_connected);
 
-    /**
-     * @brief Update the Weather card values (temperature, city name, min/max range).
-     */
+    /*
+    brief : Update the weather card's temperature, location, and range.
+    argu in: temp_c, min_c, max_c - current, minimum, and maximum temperatures in Celsius;
+             city - city name, or nullptr to leave it unchanged.
+    argu out: None.
+    */
     void SetWeatherInfo(int temp_c, const char* city, int min_c, int max_c);
 
-    /**
-     * @brief Update the Printer card status values.
-     */
+    /*
+    brief : Update the status shown on the printer card.
+    argu in: ready - printer readiness; paper_ok - whether paper remains;
+             temp_c - printer temperature in Celsius.
+    argu out: None.
+    */
     void SetPrinterInfo(bool ready, bool paper_ok, int temp_c);
 
-    /**
-     * @brief Update the Camera card preview image descriptor.
-     */
+    /*
+    brief : Point the camera card at a new LVGL preview image.
+    argu in: img_dsc - borrowed image descriptor that must remain valid while displayed;
+             nullptr leaves the preview unchanged.
+    argu out: None.
+    */
     void SetCameraPreviewImage(const lv_image_dsc_t* img_dsc);
 
-    /**
-     * @brief Update the text shown inside the bottom pill bar.
-     */
+    /*
+    brief : Change the label in the bottom pill bar.
+    argu in: text - replacement text, or nullptr to leave it unchanged.
+    argu out: None.
+    */
     void SetBottomPillText(const char* text);
 };
 

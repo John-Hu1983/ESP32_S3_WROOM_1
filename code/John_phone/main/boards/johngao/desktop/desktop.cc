@@ -1,7 +1,9 @@
 #include "desktop/desktop.h"
-#include "bsp/bsp.h"
-#include "config.h"
 
+#include "config.h"
+#include "device/keyboard/keyboard.h"
+
+#include <esp_check.h>
 #include <esp_log.h>
 #include <esp_lvgl_port.h>
 #include <esp_timer.h>
@@ -11,6 +13,8 @@
 #include <time.h>
 
 #define TAG "Desktop"
+
+constexpr UBaseType_t kDesktopButtonQueueSize = 8;
 
 LV_FONT_DECLARE(lv_font_montserrat_12);
 LV_FONT_DECLARE(lv_font_montserrat_14);
@@ -128,17 +132,11 @@ static const DesktopAppItem kDesktopApps[DESKTOP_APP_COUNT] = {
     },
 };
 
-/**
- * @brief Return the global singleton Desktop instance.
- */
 Desktop& Desktop::GetInstance() {
     static Desktop instance;
     return instance;
 }
 
-/**
- * @brief Static LVGL timer callback forwarding to HandlePeriodicTick.
- */
 void Desktop::LvglTimerCallback(lv_timer_t* timer) {
     Desktop* self = static_cast<Desktop*>(lv_timer_get_user_data(timer));
     if (self != nullptr) {
@@ -146,23 +144,27 @@ void Desktop::LvglTimerCallback(lv_timer_t* timer) {
     }
 }
 
-/**
- * @brief Static LVGL button click callback for the 8 app grid tiles.
- */
 void Desktop::LvglAppBtnClickCallback(lv_event_t* event) {
     intptr_t idx = reinterpret_cast<intptr_t>(lv_event_get_user_data(event));
     Desktop::GetInstance().SelectApp(static_cast<int>(idx));
 }
 
-/**
- * @brief Initialize and render the Desktop control center on the active LVGL display.
- */
 esp_err_t Desktop::Initialize() {
     if (initialized_) {
         return ESP_OK;
     }
 
     ESP_LOGI(TAG, "Initializing Desktop Control Center (320x480)");
+
+    button_clicks_ = xQueueCreate(kDesktopButtonQueueSize, sizeof(ButtonId));
+    ESP_RETURN_ON_FALSE(button_clicks_ != nullptr, ESP_ERR_NO_MEM, TAG,
+                        "Could not create desktop button queue");
+    const auto err = signal_subscribe_event(kButtonEventId, _desktop_on_button_event, this);
+    if (err != ESP_OK) {
+        vQueueDelete(button_clicks_);
+        button_clicks_ = nullptr;
+        return err;
+    }
 
     lvgl_port_lock(0);
 
@@ -192,9 +194,6 @@ esp_err_t Desktop::Initialize() {
     return ESP_OK;
 }
 
-/**
- * @brief Build the layered dark navy background and decorative glow arcs.
- */
 void Desktop::BuildBackground() {
     lv_obj_set_style_bg_color(screen_, lv_color_hex(0x0A162B), 0);
     lv_obj_set_style_bg_grad_color(screen_, lv_color_hex(0x050911), 0);
@@ -203,7 +202,6 @@ void Desktop::BuildBackground() {
     lv_obj_set_style_border_width(screen_, 0, 0);
     lv_obj_set_style_pad_all(screen_, 0, 0);
 
-    // Decorative diagonal translucent glow shape in upper-middle background
     lv_obj_t* glow_arc = lv_obj_create(screen_);
     lv_obj_set_size(glow_arc, 240, 110);
     lv_obj_set_pos(glow_arc, -20, 10);
@@ -217,9 +215,6 @@ void Desktop::BuildBackground() {
     lv_obj_clear_flag(glow_arc, LV_OBJ_FLAG_SCROLLABLE);
 }
 
-/**
- * @brief Build the top status bar (ESP32-S3, Wi-Fi, Bluetooth, Battery).
- */
 void Desktop::BuildTopStatusBar() {
     title_label_ = lv_label_create(screen_);
     lv_obj_set_pos(title_label_, 12, 8);
@@ -252,9 +247,6 @@ void Desktop::BuildTopStatusBar() {
     lv_label_set_text(bat_icon_label_, MATERIAL_SYMBOLS_BATTERY_ANDROID_FRAME_FULL);
 }
 
-/**
- * @brief Build the large clock, date, and "Make Ideas Real" header area.
- */
 void Desktop::BuildClockAndHeader() {
     clock_label_ = lv_label_create(screen_);
     lv_obj_set_pos(clock_label_, 14, 24);
@@ -289,9 +281,6 @@ void Desktop::BuildClockAndHeader() {
     lv_obj_set_style_border_width(tagline_line_, 0, 0);
 }
 
-/**
- * @brief Build the Camera Live preview card and its interactive overlay controls.
- */
 void Desktop::BuildCameraCard() {
     camera_card_ = lv_obj_create(screen_);
     lv_obj_set_pos(camera_card_, 14, 86);
@@ -307,12 +296,10 @@ void Desktop::BuildCameraCard() {
     lv_obj_set_scrollbar_mode(camera_card_, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(camera_card_, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Center preview image widget (196x110) decoded from assets partition
     PngDecoder::InitImageBuffer(&card_image_buf_);
     camera_preview_img_ = lv_image_create(camera_card_);
     lv_obj_set_pos(camera_preview_img_, 2, 26);
 
-    // Top overlay bar inside Camera card
     camera_icon_label_ = lv_label_create(camera_card_);
     lv_obj_set_pos(camera_icon_label_, 8, 5);
     lv_obj_set_style_text_font(camera_icon_label_, &font_material_symbols_16_4, 0);
@@ -341,7 +328,6 @@ void Desktop::BuildCameraCard() {
     lv_obj_set_style_text_color(camera_live_label_, lv_color_hex(0xE2EBF8), 0);
     lv_label_set_text(camera_live_label_, "Live");
 
-    // Bottom overlay bar inside Camera card
     camera_hint_label_ = lv_label_create(camera_card_);
     lv_obj_set_pos(camera_hint_label_, 10, 143);
     lv_obj_set_style_text_font(camera_hint_label_, &lv_font_montserrat_12, 0);
@@ -365,9 +351,6 @@ void Desktop::BuildCameraCard() {
     lv_obj_center(arrow_lbl);
 }
 
-/**
- * @brief Build the Weather card widget (icon, temperature, city, range).
- */
 void Desktop::BuildWeatherCard() {
     weather_card_ = lv_obj_create(screen_);
     lv_obj_set_pos(weather_card_, 224, 86);
@@ -383,7 +366,6 @@ void Desktop::BuildWeatherCard() {
     lv_obj_set_scrollbar_mode(weather_card_, LV_SCROLLBAR_MODE_OFF);
     lv_obj_clear_flag(weather_card_, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Sun circle + cloud overlay icon
     weather_sun_ = lv_obj_create(weather_card_);
     lv_obj_set_size(weather_sun_, 14, 14);
     lv_obj_set_pos(weather_sun_, 28, 6);
@@ -423,9 +405,6 @@ void Desktop::BuildWeatherCard() {
     lv_label_set_text(weather_range_label_, "18° - 26°");
 }
 
-/**
- * @brief Build the Printer status card widget (status dot, paper, temperature).
- */
 void Desktop::BuildPrinterCard() {
     printer_card_ = lv_obj_create(screen_);
     lv_obj_set_pos(printer_card_, 224, 176);
@@ -480,9 +459,6 @@ void Desktop::BuildPrinterCard() {
     lv_label_set_text(printer_temp_label_, "Temp: 42°C");
 }
 
-/**
- * @brief Build the 2x4 application icon button grid and labels.
- */
 void Desktop::BuildAppGrid() {
     const int32_t start_x = 16;
     const int32_t step_x = 77;
@@ -533,9 +509,6 @@ void Desktop::BuildAppGrid() {
     }
 }
 
-/**
- * @brief Build the bottom rounded pill bar and home indicator line.
- */
 void Desktop::BuildBottomPill() {
     bottom_pill_ = lv_obj_create(screen_);
     lv_obj_set_pos(bottom_pill_, 14, 426);
@@ -566,9 +539,6 @@ void Desktop::BuildBottomPill() {
     lv_obj_set_style_border_width(bottom_indicator_, 0, 0);
 }
 
-/**
- * @brief Apply visual selection state to the app grid buttons.
- */
 void Desktop::UpdateAppSelectionVisuals() {
     for (uint8_t i = 0; i < DESKTOP_APP_COUNT; ++i) {
         if (app_btn_[i] == nullptr) {
@@ -588,29 +558,41 @@ void Desktop::UpdateAppSelectionVisuals() {
     }
 }
 
-/**
- * @brief Poll board UP/DOWN buttons via GPBA02B and update clock/status periodically.
- */
+void Desktop::_desktop_on_button_event(void* context, esp_event_base_t, int32_t, void* data) {
+    if (data == nullptr) {
+        ESP_LOGW(TAG, "Received a button event without a payload");
+        return;
+    }
+
+    const auto& event = *static_cast<const ButtonEvent*>(data);
+    if (event.action != ButtonAction::kClick) {
+        return;
+    }
+
+    auto* self = static_cast<Desktop*>(context);
+    if (xQueueSend(self->button_clicks_, &event.button, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "Desktop button queue is full");
+    }
+}
+
 void Desktop::HandlePeriodicTick() {
-    Gpba02b* extender = Bsp::GetInstance().GetExtender();
-    if (extender != nullptr) {
-        uint8_t btn_up = 1;
-        uint8_t btn_dn = 1;
-        if (extender->ReadPin(kGpba02bPinBtnUp, &btn_up) == ESP_OK &&
-            extender->ReadPin(kGpba02bPinBtnDn, &btn_dn) == ESP_OK) {
-            if (last_btn_up_ == 1 && btn_up == 0) {
+    ButtonId button;
+    if (xQueueReceive(button_clicks_, &button, 0) == pdTRUE) {
+        switch (button) {
+            case ButtonId::kUp: {
                 int next = (selected_app_index_ <= 0) ? (DESKTOP_APP_COUNT - 1)
                                                       : (selected_app_index_ - 1);
                 SelectApp(next);
-            } else if (last_btn_dn_ == 1 && btn_dn == 0) {
+                break;
+            }
+            case ButtonId::kDown: {
                 int next = (selected_app_index_ < 0 ||
                             selected_app_index_ >= static_cast<int>(DESKTOP_APP_COUNT) - 1)
                                ? 0
                                : (selected_app_index_ + 1);
                 SelectApp(next);
+                break;
             }
-            last_btn_up_ = btn_up;
-            last_btn_dn_ = btn_dn;
         }
     }
 
@@ -633,17 +615,11 @@ void Desktop::HandlePeriodicTick() {
     }
 }
 
-/**
- * @brief Register a callback invoked when an app icon is selected/activated.
- */
 void Desktop::SetAppActivateCallback(DesktopAppActivateCallback cb, void* user_ctx) {
     app_cb_ = cb;
     app_cb_ctx_ = user_ctx;
 }
 
-/**
- * @brief Decode the selected app's PNG from the assets partition and update the card UI.
- */
 void Desktop::UpdateFeatureCardForApp(int app_index) {
     int idx = (app_index >= 0 && app_index < static_cast<int>(DESKTOP_APP_COUNT))
                   ? app_index
@@ -681,9 +657,6 @@ void Desktop::UpdateFeatureCardForApp(int app_index) {
     }
 }
 
-/**
- * @brief Select a specific app icon in the 2x4 grid (-1 to clear selection).
- */
 void Desktop::SelectApp(int app_index) {
     if (app_index < -1 || app_index >= static_cast<int>(DESKTOP_APP_COUNT)) {
         return;
@@ -704,9 +677,6 @@ void Desktop::SelectApp(int app_index) {
     }
 }
 
-/**
- * @brief Update the clock and date strings displayed on the desktop header.
- */
 void Desktop::SetClockAndDate(const char* time_str, const char* date_str) {
     if (!initialized_) {
         return;
@@ -721,9 +691,6 @@ void Desktop::SetClockAndDate(const char* time_str, const char* date_str) {
     lvgl_port_unlock();
 }
 
-/**
- * @brief Update the battery percentage and Wi-Fi connection state in the top status bar.
- */
 void Desktop::SetSystemStatus(uint8_t battery_percent, bool wifi_connected, bool bt_connected) {
     if (!initialized_) {
         return;
@@ -748,9 +715,6 @@ void Desktop::SetSystemStatus(uint8_t battery_percent, bool wifi_connected, bool
     lvgl_port_unlock();
 }
 
-/**
- * @brief Update the Weather card values (temperature, city name, min/max range).
- */
 void Desktop::SetWeatherInfo(int temp_c, const char* city, int min_c, int max_c) {
     if (!initialized_) {
         return;
@@ -772,9 +736,6 @@ void Desktop::SetWeatherInfo(int temp_c, const char* city, int min_c, int max_c)
     lvgl_port_unlock();
 }
 
-/**
- * @brief Update the Printer card status values.
- */
 void Desktop::SetPrinterInfo(bool ready, bool paper_ok, int temp_c) {
     if (!initialized_) {
         return;
@@ -798,9 +759,6 @@ void Desktop::SetPrinterInfo(bool ready, bool paper_ok, int temp_c) {
     lvgl_port_unlock();
 }
 
-/**
- * @brief Update the Camera card preview image descriptor.
- */
 void Desktop::SetCameraPreviewImage(const lv_image_dsc_t* img_dsc) {
     if (!initialized_ || img_dsc == nullptr || camera_preview_img_ == nullptr) {
         return;
@@ -810,9 +768,6 @@ void Desktop::SetCameraPreviewImage(const lv_image_dsc_t* img_dsc) {
     lvgl_port_unlock();
 }
 
-/**
- * @brief Update the text shown inside the bottom pill bar.
- */
 void Desktop::SetBottomPillText(const char* text) {
     if (!initialized_ || text == nullptr || bottom_pill_label_ == nullptr) {
         return;

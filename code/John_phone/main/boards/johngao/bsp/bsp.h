@@ -3,6 +3,7 @@
 
 #include "bus/spi/spi_bus.h"
 #include "device/extender/gpba02b.h"
+#include "device/keyboard/keyboard.h"
 #include "device/lcd/st7796/st7796_lcd.h"
 #include "png/png_decoder.h"
 
@@ -17,54 +18,84 @@ private:
     SpiBus spi3_bus_;
     Gpba02b* extender_ = nullptr;
     St7796Lcd* lcd_ = nullptr;
+    Gpba02bButtons buttons_;
 
-    /**
-     * @brief Initialize the shared SPI2 and SPI3 buses.
-     */
-    void InitializeSpiBuses();
+    /*
+    brief : Initialize the board's serial buses, currently SPI2 and SPI3.
+    argu in: None.
+    argu out: None.
+    */
+    void InitializeSerialBus();
 
-    /**
-     * @brief Initialize board peripheral devices mounted on the SPI buses.
-     */
+    /*
+    brief : Initialize the extender, power and PWM, LCD, and desktop, then start the buttons.
+    argu in: None.
+    argu out: None.
+    */
     void InitializeDevices();
 
-    /**
-     * @brief Private constructor to enforce a single board-wide Bsp instance.
-     */
+    /*
+    brief : Create the singleton with its buses and peripherals uninitialized.
+    argu in: None.
+    argu out: None.
+    */
     Bsp() = default;
 
-    /**
-     * @brief Destroy the Bsp instance.
-     */
+    /*
+    brief : Destroy the singleton and release its SPI bus members.
+    argu in: None.
+    argu out: None.
+    */
     ~Bsp() = default;
 
 public:
+    /*
+    brief : Prevent creation of a second BSP by copying the singleton.
+    argu in: Source BSP.
+    argu out: None; this constructor is deleted.
+    */
     Bsp(const Bsp&) = delete;
+
+    /*
+    brief : Prevent replacement of the singleton by copy assignment.
+    argu in: Source BSP.
+    argu out: None; this operator is deleted.
+    */
     Bsp& operator=(const Bsp&) = delete;
 
-    /**
-     * @brief Return the global singleton Bsp instance.
-     */
+    /*
+    brief : Access the board-wide BSP.
+    argu in: None.
+    argu out: Reference to the singleton.
+    */
     static Bsp& GetInstance();
 
-    /**
-     * @brief Initialize all board buses and peripheral devices.
-     */
+    /*
+    brief : Start the signal bus and initialize the board buses and peripherals once.
+    argu in: None.
+    argu out: None.
+    */
     void Initialize();
 
-    /**
-     * @brief Return the GPBA02B I/O extender instance.
-     */
+    /*
+    brief : Access the GPBA02B I/O extender.
+    argu in: None.
+    argu out: Non-owning pointer to the extender, or nullptr before initialization.
+    */
     Gpba02b* GetExtender() const;
 
-    /**
-     * @brief Return the ST7796 LCD wrapper instance.
-     */
+    /*
+    brief : Access the ST7796 LCD driver.
+    argu in: None.
+    argu out: Non-owning pointer to the LCD driver, or nullptr before initialization.
+    */
     St7796Lcd* GetLcd() const;
 
-    /**
-     * @brief Return the PNG asset decoder driver instance.
-     */
+    /*
+    brief : Access the PNG asset decoder.
+    argu in: None.
+    argu out: Non-owning pointer to the decoder singleton.
+    */
     PngDecoder* GetPngDecoder() const;
 };
 
