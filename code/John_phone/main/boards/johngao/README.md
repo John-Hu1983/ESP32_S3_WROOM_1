@@ -64,17 +64,26 @@ Replace `COM5` with your actual serial port.\
 After the first flash, check that the board name, PSRAM size, and SPI2 pins in the serial log match the table above, and confirm the screen displays correctly.\
 首次烧录后，在串口日志里确认板名、PSRAM 容量和 SPI2 引脚与上表一致，并检查屏幕是否正常显示。
 
+## Board code organization
+**板级代码组织**
+
+The BSP, buses, peripheral drivers, desktop, PNG decoder, and camera app are written in C. Driver functions take an explicit object pointer, such as `gpba02b_write_pin(extender, pin, level)`. Their types, declarations, and function comments are in the headers.\
+BSP、总线、外设驱动、桌面、PNG 解码器和相机应用都用 C 编写。驱动函数显式接收对象指针，例如 `gpba02b_write_pin(extender, pin, level)`。类型、声明和函数注释放在头文件中。
+
+Only the adapters to shared C++ APIs remain in C++: [johngao_board.cc](./johngao_board.cc) registers the board and provides the audio codec, and [c_c++_bridge.cc](./bridge/c_c++_bridge.cc) looks up embedded PNG data.\
+只有连接公共 C++ 接口的适配代码保留 C++：[johngao_board.cc](./johngao_board.cc) 注册板型并提供音频编解码器，[c_c++_bridge.cc](./bridge/c_c++_bridge.cc) 查找内置 PNG 数据。
+
 ## Signal bus
 **消息总线**
 
 The board starts the [signal bus](./bus/signal/signal_bus.h) during BSP initialization. It uses a dedicated ESP-IDF event loop with a 16-message queue.\
 板级初始化时会启动[消息总线](./bus/signal/signal_bus.h)。它使用独立的 ESP-IDF 事件循环，队列最多容纳 16 条消息。
 
-Choose a unique, nonnegative event ID and agree on its payload type. Register each interested callback with `signal_subscribe_event(id, callback, context)` before publishing.\
-为事件选一个唯一的非负 ID，并约定对应的数据类型。发布前，用 `signal_subscribe_event(id, callback, context)` 注册每个订阅回调。
+Define new event IDs in `SignalEventId` in [signal_bus.h](./bus/signal/signal_bus.h). Add them before `kSignalEventCount` without assigning a number, and agree on the payload type. Register each interested callback with `signal_subscribe_event(id, callback, context)` before publishing.\
+在 [signal_bus.h](./bus/signal/signal_bus.h) 的 `SignalEventId` 中统一定义事件 ID。新增事件放在 `kSignalEventCount` 前，不手写编号，并约定对应的数据类型。发布前，用 `signal_subscribe_event(id, callback, context)` 注册每个订阅回调。
 
-Publish a small value with `signal_publish_event(id, data)`, or call `signal_publish_event(id)` for an event without a payload. The bus copies up to 64 bytes; it does not copy data that a payload pointer refers to.\
-用 `signal_publish_event(id, data)` 发布小型数据，无数据的事件用 `signal_publish_event(id)`。总线会复制最多 64 字节，但不会复制数据中指针所指向的内容。
+Publish a small value with `signal_publish_event(id, &data, sizeof(data))`, or use `signal_publish_event(id, NULL, 0)` for an event without a payload. The bus copies up to 64 bytes; it does not copy data that a payload pointer refers to.\
+用 `signal_publish_event(id, &data, sizeof(data))` 发布小型数据，无数据的事件用 `signal_publish_event(id, NULL, 0)`。总线会复制最多 64 字节，但不会复制数据中指针所指向的内容。
 
 The queue lets the publisher return without waiting for callbacks, and buffers short bursts while the dispatcher catches up. If it fills, publishing returns `ESP_ERR_TIMEOUT` instead of waiting for a slot.\
 队列让发布者不必等回调执行完，并能在分发器处理消息时吸收短时突发。队列满时，发布会返回 `ESP_ERR_TIMEOUT`，不会等待空位。
@@ -91,11 +100,11 @@ Subscriptions last for the lifetime of the board. Keep the callback context vali
 The [button peripheral](./device/keyboard/keyboard.h) uses the GPBA02B through composition. Its task polls PA0 and PA1 together over SPI every 10 ms without enabling interrupts or changing PA4.\
 [按键外设](./device/keyboard/keyboard.h)通过组合使用 GPBA02B 驱动。后台任务每 10 ms 通过 SPI 一次读取 PA0 和 PA1，不启用中断，也不改动 PA4。
 
-Each button is debounced for 30 ms. A short press produces one `kClick` after release; holding for 600 ms produces one `kHold` with no repeat or additional click.\
-每个按键独立进行 30 ms 消抖。短按在松手后产生一次 `kClick`；按住 600 ms 产生一次 `kHold`，不会连发，松手也不会再产生点击。
+Each button is debounced for 30 ms. A short press produces one `kBtnClick` after release; holding for 600 ms produces one `kBtnHold` with no repeat or additional click.\
+每个按键独立进行 30 ms 消抖。短按在松手后产生一次 `kBtnClick`；按住 600 ms 产生一次 `kBtnHold`，不会连发，松手也不会再产生点击。
 
-Subscribe to `kButtonEventId` from [keyboard.h](./device/keyboard/keyboard.h) to receive a `ButtonEvent` containing the button and action. Subscribers do not need to access SPI or the GPBA02B.\
-订阅 [keyboard.h](./device/keyboard/keyboard.h) 中的 `kButtonEventId`，即可收到带有按键和动作的 `ButtonEvent`。订阅者不需要访问 SPI 或 GPBA02B。
+Subscribe to `kSignalEventButton` to receive a [ButtonEvent](./device/keyboard/keyboard.h) containing the button and action. Subscribers do not need to access SPI or the GPBA02B.\
+订阅 `kSignalEventButton`，即可收到带有按键和动作的 [ButtonEvent](./device/keyboard/keyboard.h)。订阅者不需要访问 SPI 或 GPBA02B。
 
 On the desktop, briefly press UP or DOWN to move to the previous or next app. Hold either key on the Camera card to open it.\
 在桌面上，短按上键或下键可以选择上一个或下一个应用。选中相机卡片后，长按任一键即可打开相机。
@@ -103,8 +112,8 @@ On the desktop, briefly press UP or DOWN to move to the previous or next app. Ho
 ## BF20A6 camera
 **BF20A6 摄像头**
 
-The [BF20A6 driver](./device/camera/bf20a6/bf20a6_camera.h) reuses the existing camera stack, the module's external 24 MHz clock, and one YUV422 frame buffer in PSRAM.\
-[BF20A6 驱动](./device/camera/bf20a6/bf20a6_camera.h) 复用现有的相机驱动，使用模组外部 24 MHz 时钟，并在 PSRAM 中使用一个 YUV422 帧缓冲区。
+The [BF20A6 driver](./device/camera/bf20a6/bf20a6_camera.h) uses the `esp_camera` C API, the module's external 24 MHz clock, and one YUV422 frame buffer in PSRAM.\
+[BF20A6 驱动](./device/camera/bf20a6/bf20a6_camera.h) 使用 `esp_camera` 的 C 接口和模组外部 24 MHz 时钟，并在 PSRAM 中使用一个 YUV422 帧缓冲区。
 
 ### Camera app
 **相机应用**
@@ -115,14 +124,20 @@ The app center-crops and scales the image to fill the top 320×320 pixels. The c
 N16R8 captures VGA (640×480). N8R2 captures QVGA (320×240) to leave more room in its 2 MiB PSRAM. The sensor and preview pixel buffers use about 1000 KiB on N16R8 and 550 KiB on N8R2.\
 N16R8 采集 VGA（640×480）；N8R2 采集 QVGA（320×240），为 2 MiB PSRAM 留出更多空间。相机采集缓冲区和预览像素缓冲区在 N16R8 上约占 1000 KiB，在 N8R2 上约占 550 KiB。
 
-Briefly press UP or DOWN to select **Capture**, **Live**, or **Exit**. Hold either key to confirm. **Capture** freezes the displayed frame in RAM, **Live** resumes preview, and **Exit** discards the frame and returns to the desktop.\
-短按上键或下键，可以选择 **Capture（拍照）**、**Live（预览）** 或 **Exit（退出）**；长按任一键确认。**Capture** 把当前画面留在内存中，**Live** 恢复实时预览，**Exit** 丢弃画面并返回桌面。
+The screen does not show key hints. Briefly press UP or DOWN to select **Capture**, **Live**, or **Exit**. Hold either key to confirm. **Capture** freezes the displayed frame in RAM, **Live** resumes preview, and **Exit** discards the frame and returns to the desktop.\
+屏幕不显示按键提示。短按上键或下键，可以选择 **Capture（拍照）**、**Live（预览）** 或 **Exit（退出）**；长按任一键确认。**Capture** 把当前画面留在内存中，**Live** 恢复实时预览，**Exit** 丢弃画面并返回桌面。
+
+Select a setting the same way. Hold either key to enter adjustment, briefly press UP to increase or enable it and DOWN to decrease or disable it, then hold either key again to leave adjustment. The preview stays live and settings reset the next time the camera opens.\
+调节功能用同样的方式选择。长按任一键进入调节，短按上键增加或开启，短按下键减少或关闭，再长按任一键退出调节。调节时保持实时预览，下次打开相机时恢复默认值。
+
+Available settings are brightness, contrast, saturation, auto-exposure target, gain, white balance, sharpness on/off, mirror, flip, and test bars. Gain level 0 and white balance level 0 select automatic mode; white balance goes from cooler to warmer. Focus, frame size, and pixel format are not live controls.\
+可调项目包括亮度、对比度、饱和度、自动曝光目标、增益、白平衡、锐化开关、镜像、翻转和彩条。增益和白平衡的 0 档为自动模式，白平衡可从偏冷调到偏暖。对焦、分辨率和像素格式不在实时调节菜单中。
 
 This version does not record video or save files. The app opens the driver only on entry. On exit it waits for the current capture to end, then releases the sensor and its buffers.\
 这一版不录像，也不保存文件。只在进入应用时打开驱动；退出时等待当前采集结束，再释放相机和缓冲区。
 
-[camera_ui.cc](./app/camera/camera_ui.cc) draws the screen. [camera_phy.cc](./app/camera/camera_phy.cc) controls RESET/PWDN via the GPBA02B and converts the sensor image. [camera_runtime.cc](./app/camera/camera_runtime.cc) manages the worker and two 200 KiB preview buffers in PSRAM.\
-[camera_ui.cc](./app/camera/camera_ui.cc) 绘制界面；[camera_phy.cc](./app/camera/camera_phy.cc) 通过 GPBA02B 控制 RESET/PWDN，并转换相机图像；[camera_runtime.cc](./app/camera/camera_runtime.cc) 管理采集任务和 PSRAM 中的两个 200 KiB 预览缓冲区。
+[camera_ui.c](./app/camera/camera_ui.c) draws the screen. [camera_phy.c](./app/camera/camera_phy.c) controls RESET/PWDN via the GPBA02B and converts the sensor image. [camera_runtime.c](./app/camera/camera_runtime.c) manages the worker and two 200 KiB preview buffers in PSRAM.\
+[camera_ui.c](./app/camera/camera_ui.c) 绘制界面；[camera_phy.c](./app/camera/camera_phy.c) 通过 GPBA02B 控制 RESET/PWDN，并转换相机图像；[camera_runtime.c](./app/camera/camera_runtime.c) 管理采集任务和 PSRAM 中的两个 200 KiB 预览缓冲区。
 
 ### First hardware bring-up
 **首次硬件调试**

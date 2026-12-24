@@ -1032,9 +1032,12 @@ endif()
 
 if(BOARD_DIR STREQUAL "johngao")
     file(GLOB_RECURSE BOARD_APP_SOURCES CONFIGURE_DEPENDS
-        ${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_DIR}/app/*.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_DIR}/app/*.c
     )
-    list(APPEND SOURCES ${BOARD_APP_SOURCES})
+    list(APPEND SOURCES
+        ${BOARD_APP_SOURCES}
+        "boards/${BOARD_DIR}/bridge/c_c++_bridge.cc"
+    )
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_DIR}/bus")

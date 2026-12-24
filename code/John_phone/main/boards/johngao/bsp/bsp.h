@@ -1,102 +1,42 @@
-#ifndef _BSP_H_
-#define _BSP_H_
+#ifndef JOHNGAO_BSP_H_
+#define JOHNGAO_BSP_H_
 
 #include "bus/spi/spi_bus.h"
 #include "device/extender/gpba02b.h"
 #include "device/keyboard/keyboard.h"
-#include "device/lcd/st7796/st7796_lcd.h"
-#include "png/png_decoder.h"
+#include "device/lcd/ST7796/st7796_lcd.h"
 
-/**
- * @brief Board Support Package (BSP) manager for the JohnGao board, responsible for
- *        initializing shared buses (SPI2/SPI3), on-board peripheral devices, and Desktop UI.
+/* The board owns these devices for the lifetime of the firmware. */
+typedef struct {
+    bool initialized;
+    SpiBus spi2;
+    SpiBus spi3;
+    Gpba02b extender;
+    St7796Lcd lcd;
+    Gpba02bButtons buttons;
+} Bsp;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Start the signal bus, serial buses, peripherals and UI once during board startup. */
+void bsp_init_board(void);
+
+/* Borrow the board's extender, or NULL before attachment. */
+Gpba02b* bsp_get_extender(void);
+
+/* Borrow the board's LCD, or NULL before registration. */
+St7796Lcd* bsp_get_lcd(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+/*
+ * Internal helpers in the implementation:
+ * _bsp_init_serial_buses initializes SPI2 and SPI3.
+ * _bsp_init_devices powers the peripherals, then starts the LCD, desktop and buttons.
  */
-class Bsp {
-private:
-    bool initialized_ = false;
-    SpiBus spi2_bus_;
-    SpiBus spi3_bus_;
-    Gpba02b* extender_ = nullptr;
-    St7796Lcd* lcd_ = nullptr;
-    Gpba02bButtons buttons_;
 
-    /*
-    brief : Initialize the board's serial buses, currently SPI2 and SPI3.
-    argu in: None.
-    argu out: None.
-    */
-    void InitializeSerialBus();
-
-    /*
-    brief : Initialize the extender, power and PWM, LCD, and desktop, then start the buttons.
-    argu in: None.
-    argu out: None.
-    */
-    void InitializeDevices();
-
-    /*
-    brief : Create the singleton with its buses and peripherals uninitialized.
-    argu in: None.
-    argu out: None.
-    */
-    Bsp() = default;
-
-    /*
-    brief : Destroy the singleton and release its SPI bus members.
-    argu in: None.
-    argu out: None.
-    */
-    ~Bsp() = default;
-
-public:
-    /*
-    brief : Prevent creation of a second BSP by copying the singleton.
-    argu in: Source BSP.
-    argu out: None; this constructor is deleted.
-    */
-    Bsp(const Bsp&) = delete;
-
-    /*
-    brief : Prevent replacement of the singleton by copy assignment.
-    argu in: Source BSP.
-    argu out: None; this operator is deleted.
-    */
-    Bsp& operator=(const Bsp&) = delete;
-
-    /*
-    brief : Access the board-wide BSP.
-    argu in: None.
-    argu out: Reference to the singleton.
-    */
-    static Bsp& GetInstance();
-
-    /*
-    brief : Start the signal bus and initialize the board buses and peripherals once.
-    argu in: None.
-    argu out: None.
-    */
-    void Initialize();
-
-    /*
-    brief : Access the GPBA02B I/O extender.
-    argu in: None.
-    argu out: Non-owning pointer to the extender, or nullptr before initialization.
-    */
-    Gpba02b* GetExtender() const;
-
-    /*
-    brief : Access the ST7796 LCD driver.
-    argu in: None.
-    argu out: Non-owning pointer to the LCD driver, or nullptr before initialization.
-    */
-    St7796Lcd* GetLcd() const;
-
-    /*
-    brief : Access the PNG asset decoder.
-    argu in: None.
-    argu out: Non-owning pointer to the decoder singleton.
-    */
-    PngDecoder* GetPngDecoder() const;
-};
-
-#endif  // _BSP_H_
+#endif

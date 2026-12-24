@@ -1,68 +1,53 @@
 #ifndef JOHNGAO_CAMERA_UI_H_
 #define JOHNGAO_CAMERA_UI_H_
 
+#include "app/camera/camera_types.h"
+
 #include <lvgl.h>
+#include <stdbool.h>
 #include <stdint.h>
 
-enum class CameraAction : uint8_t {
-    kCapture,
-    kLive,
-    kExit,
-    kCount,
-};
+typedef enum {
+    CAMERA_ACTION_CAPTURE,
+    CAMERA_ACTION_LIVE,
+    CAMERA_ACTION_EXIT,
+    CAMERA_ACTION_FIRST_SETTING,
+    CAMERA_ACTION_COUNT = CAMERA_ACTION_FIRST_SETTING + CAMERA_SETTING_COUNT,
+} CameraAction;
 
-class CameraUi {
-private:
-    lv_obj_t* screen_ = nullptr;
-    lv_obj_t* image_ = nullptr;
-    lv_obj_t* status_ = nullptr;
-    lv_obj_t* buttons_[static_cast<int>(CameraAction::kCount)] = {};
-    lv_image_dsc_t descriptor_ = {};
-    void (*on_action_)(void*, CameraAction) = nullptr;
-    void* context_ = nullptr;
+typedef void (*CameraActionCallback)(void* context, CameraAction action);
 
-    /*
-    brief : Identify the pressed control and send its action to the runtime.
-    argu in: event - an LVGL click event associated with this view.
-    argu out: None.
-    */
-    static void _camera_handle_touch(lv_event_t* event);
+typedef struct {
+    lv_obj_t* screen;
+    lv_obj_t* image;
+    lv_obj_t* status;
+    lv_obj_t* buttons[CAMERA_ACTION_COUNT];
+    lv_image_dsc_t descriptor;
+    CameraActionCallback on_action;
+    void* context;
+} CameraUi;
 
-public:
-    /*
-    brief : Build and load the camera screen on the LVGL task.
-    argu in: on_action - touch action callback; context - callback argument.
-    argu out: True on success.
-    */
-    bool camera_create_view(void (*on_action)(void*, CameraAction), void* context);
+/* Build and load a camera screen on the LVGL task, or return false without loading it. */
+bool camera_ui_create(CameraUi* ui, CameraActionCallback on_action, void* context);
 
-    /*
-    brief : Draw the selected physical-button control.
-    argu in: selected - highlighted control.
-    argu out: None.
-    */
-    void camera_focus_action(CameraAction selected);
+/* Highlight the control selected by the physical buttons. */
+void camera_ui_focus_action(CameraUi* ui, CameraAction selected);
 
-    /*
-    brief : Display a status or error message beneath the preview.
-    argu in: text - status text copied by LVGL.
-    argu out: None.
-    */
-    void camera_show_status(const char* text);
+/* Display the selected setting and its last confirmed value, if available. */
+void camera_ui_show_setting(CameraUi* ui, CameraSetting setting, const char* value);
 
-    /*
-    brief : Borrow and display a completed 320x320 RGB565 frame.
-    argu in: pixels - frame kept valid until replaced or the view is destroyed.
-    argu out: None; the previous frame is no longer referenced.
-    */
-    void camera_show_frame(const uint16_t* pixels);
+/* Display status text copied by LVGL. */
+void camera_ui_show_status(CameraUi* ui, const char* text);
 
-    /*
-    brief : Return to the desktop and delete the camera view.
-    argu in: home - previously loaded desktop screen.
-    argu out: None; frame memory may now be released.
-    */
-    void camera_destroy_view(lv_obj_t* home);
-};
+/* Borrow a completed RGB565 frame until it is replaced or the view is destroyed. */
+void camera_ui_show_frame(CameraUi* ui, const uint16_t* pixels);
+
+/* Restore the desktop and delete the view before its frames are released. */
+void camera_ui_destroy(CameraUi* ui, lv_obj_t* home);
+
+#ifdef JOHNGAO_CAMERA_UI_INTERNAL
+/* Identify a clicked LVGL control and send its action to the runtime. */
+static void camera_handle_touch(lv_event_t* event);
+#endif
 
 #endif

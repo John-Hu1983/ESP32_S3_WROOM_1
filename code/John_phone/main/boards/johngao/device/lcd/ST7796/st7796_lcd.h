@@ -1,5 +1,5 @@
-#ifndef _ST7796_LCD_H_
-#define _ST7796_LCD_H_
+#ifndef JOHNGAO_ST7796_LCD_H_
+#define JOHNGAO_ST7796_LCD_H_
 
 #include "bus/spi/spi_bus.h"
 #include "device/extender/gpba02b.h"
@@ -7,48 +7,25 @@
 #include <esp_lcd_types.h>
 #include <lvgl.h>
 
-class St7796Lcd : protected SpiLcdDevice {
-private:
-    Gpba02b* extender_ = nullptr;
-    esp_lcd_panel_handle_t panel_ = nullptr;
-    lv_display_t* lvgl_display_ = nullptr;
+typedef struct St7796Lcd {
+    SpiLcdDevice spi;
+    esp_lcd_panel_handle_t panel;
+    lv_display_t* display;
+} St7796Lcd;
 
-    /*
-    brief : Reset the LCD through GPBA02B PA5 (LCD_RESET), if the extender is present.
-    argu in: None.
-    argu out: None.
-    */
-    void HardwareReset();
+/*
+ * Attach a zero-initialized LCD, reset it via the optional extender, and start
+ * LVGL. Call once during board startup. An initialization failure is fatal.
+ */
+void st7796_init_lcd(St7796Lcd* self, Gpba02b* extender);
 
-    /*
-    brief : Start the panel and register its LVGL display. The custom init sequence sets
-            COLMOD to RGB565 without overwriting the ST7365P factory OTP settings.
-    argu in: None.
-    argu out: None.
-    */
-    void InitializeLcdDisplay();
+/* Borrow the LVGL display, or NULL before registration. */
+lv_display_t* st7796_get_display(const St7796Lcd* self);
 
-public:
-    /*
-    brief : Attach the panel to the shared SPI bus and initialize the display.
-    argu in: extender - optional GPIO extender used for hardware reset.
-    argu out: None.
-    */
-    explicit St7796Lcd(Gpba02b* extender = nullptr);
+/*
+ * Internal helpers in the implementation:
+ * _st7796_reset_hardware pulses LCD_RESET on GPBA02B PA5.
+ * _st7796_init_display sets RGB565 without overwriting the ST7365P factory OTP.
+ */
 
-    /*
-    brief : Destroy the LCD wrapper and release the base SPI panel I/O handle.
-    argu in: None.
-    argu out: None.
-    */
-    ~St7796Lcd() override = default;
-
-    /*
-    brief : Access the registered LVGL display.
-    argu in: None.
-    argu out: Non-owning display pointer, or nullptr if registration failed.
-    */
-    lv_display_t* GetLvglDisplay() const;
-};
-
-#endif  // _ST7796_LCD_H_
+#endif

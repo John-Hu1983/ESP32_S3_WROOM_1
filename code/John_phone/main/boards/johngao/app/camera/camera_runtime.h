@@ -5,85 +5,78 @@
 #include "device/keyboard/keyboard.h"
 
 #include <esp_err.h>
-#include <atomic>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <stdatomic.h>
 
-class CameraApp {
-private:
-    static constexpr int kSlotCount = 2;
-    static constexpr unsigned kAllSlotsFree = (1U << kSlotCount) - 1;
+enum { CAMERA_SLOT_COUNT = 2 };
 
-    CameraUi ui_;
-    lv_obj_t* home_ = nullptr;
-    CameraAction selected_ = CameraAction::kCapture;
-    bool closing_ = false;
-    bool frozen_ = false;
-    bool error_shown_ = false;
-    int displayed_slot_ = -1;
+typedef struct CameraApp CameraApp;
+struct CameraApp {
+    CameraUi ui;
+    lv_obj_t* home;
+    CameraAction selected;
+    CameraSetting editing;
+    int shown_setting;
+    QueueHandle_t setting_queue;
+    atomic_int settings[CAMERA_SETTING_COUNT];
+    bool closing;
+    bool frozen;
+    bool error_shown;
+    int displayed_slot;
 
-    // The worker writes free slots. LVGL returns the previous slot only after replacing its image.
-    uint16_t* frames_[kSlotCount] = {};
-    std::atomic<unsigned> free_slots_{kAllSlotsFree};
-    std::atomic<int> ready_slot_{-1};
-    std::atomic<bool> stop_requested_{false};
-    std::atomic<bool> worker_done_{true};
-    std::atomic<esp_err_t> worker_error_{ESP_OK};
-
-    /*
-    brief : Handle a control selected by touch on the LVGL task.
-    argu in: context - this application; action - selected control.
-    argu out: None.
-    */
-    static void _camera_handle_action(void* context, CameraAction action);
-
-    /*
-    brief : Run camera acquisition, then release the physical driver before notifying LVGL.
-    argu in: context - this application, which outlives the worker.
-    argu out: None.
-    */
-    static void _camera_run_worker(void* context);
-
-    /*
-    brief : Produce complete preview frames without writing into the slot displayed by LVGL.
-    argu in: None; called on the camera worker.
-    argu out: ESP_OK on stop, or an initialization/capture error.
-    */
-    esp_err_t camera_produce_frames();
-
-    /*
-    brief : Freeze the displayed frame, resume live preview, or request shutdown.
-    argu in: action - selected control.
-    argu out: None.
-    */
-    void camera_apply_action(CameraAction action);
-
-public:
-    /*
-    brief : Show the camera page and start a capture worker.
-    argu in: home - screen to restore on exit; call on the LVGL task.
-    argu out: None; failures are displayed on the camera screen.
-    */
-    void camera_open_app(lv_obj_t* home);
-
-    /*
-    brief : Check whether the camera page is active, including while closing.
-    argu in: None; call on the LVGL task.
-    argu out: True while the app owns input focus.
-    */
-    bool camera_is_open() const { return home_ != nullptr; }
-
-    /*
-    brief : Move the selected control on click or run it on hold.
-    argu in: event - keyboard event delivered on the LVGL task.
-    argu out: None.
-    */
-    void camera_handle_button(const ButtonEvent& event);
-
-    /*
-    brief : Display a ready frame or finish closing after the worker releases the driver.
-    argu in: None; call on the LVGL task only.
-    argu out: None.
-    */
-    void camera_update_view();
+    /* The worker writes free slots; LVGL releases the previous slot after replacing its image. */
+    uint16_t* frames[CAMERA_SLOT_COUNT];
+    atomic_uint free_slots;
+    atomic_int ready_slot;
+    atomic_bool stop_requested;
+    atomic_bool worker_done;
+    atomic_int worker_error;
 };
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Open the camera from the LVGL task, starting from a zero-initialized app. */
+void camera_open_app(CameraApp* app, lv_obj_t* home);
+
+/* Report whether the camera owns input focus, including while closing. */
+bool camera_is_open(const CameraApp* app);
+
+/* On the LVGL task, navigate or adjust a setting on click, and activate or leave it on hold. */
+void camera_handle_button(CameraApp* app, const ButtonEvent* event);
+
+/* On the LVGL task, display a ready frame or finish closing after the worker releases the driver. */
+void camera_update_view(CameraApp* app);
+
+#ifdef __cplusplus
+}
+#endif
+
+#ifdef JOHNGAO_CAMERA_RUNTIME_INTERNAL
+typedef struct {
+    CameraSetting setting;
+    int step;
+} CameraSettingRequest;
+
+/* Dispatch a control selected by touch on the LVGL task. */
+static void camera_handle_action(void* context, CameraAction action);
+
+/* Run acquisition, then notify LVGL after the physical driver is released. */
+static void camera_run_worker(void* context);
+
+/* Apply pending settings and publish complete frames only in slots not used by LVGL. */
+static esp_err_t camera_produce_frames(CameraApp* app);
+
+/* Freeze or resume preview, start editing a setting, or request shutdown. */
+static void camera_apply_action(CameraApp* app, CameraAction action);
+
+/* Queue a setting read or one adjustment step without blocking LVGL. */
+static void camera_queue_setting(CameraApp* app, int step);
+
+/* Refresh the selected setting's label from the worker's confirmed result. */
+static void camera_show_setting(CameraApp* app, bool force);
+#endif
 
 #endif

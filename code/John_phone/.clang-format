@@ -1,5 +1,4 @@
 ---
-Language: Cpp
 BasedOnStyle: Google
 AccessModifierOffset: -4
 AlignAfterOpenBracket: Align
@@ -11,7 +10,7 @@ AlignTrailingComments: true
 AllowAllParametersOfDeclarationOnNextLine: true
 AllowShortBlocksOnASingleLine: false
 AllowShortCaseLabelsOnASingleLine: false
-AllowShortFunctionsOnASingleLine: All
+AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: false
 AllowShortLoopsOnASingleLine: false
 AlwaysBreakAfterReturnType: ExceptShortType

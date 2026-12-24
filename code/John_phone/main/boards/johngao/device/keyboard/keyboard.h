@@ -1,88 +1,62 @@
 #ifndef JOHNGAO_KEYBOARD_H_
 #define JOHNGAO_KEYBOARD_H_
 
-#include "bus/signal/signal_bus.h"
-
 #include <esp_err.h>
+#include <stdbool.h>
 #include <stdint.h>
-#include <optional>
 
-enum class BtnId : uint8_t {
-    kUp,
-    kDown,
-};
+typedef enum {
+    kBtnUp,
+    kBtnDown,
+} BtnId;
 
-enum class BtnAction : uint8_t {
-    kClick,
-    kHold,
-};
+typedef enum {
+    kBtnClick,
+    kBtnHold,
+} BtnAction;
 
-struct ButtonEvent {
+typedef struct {
     BtnId button;
     BtnAction action;
-};
+} ButtonEvent;
 
-inline constexpr SignalEventId kButtonEventId = 0;
+typedef struct Gpba02b Gpba02b;
 
-class Gpba02b;
+typedef enum {
+    kButtonReleased,
+    kButtonPressed,
+    kButtonHeld,
+    kButtonWaitForRelease,
+} ButtonPhase;
 
-class Gpba02bButtons {
-private:
-    enum class ButtonPhase : uint8_t {
-        kReleased,
-        kPressed,
-        kHeld,
-        kWaitForRelease,
-    };
+typedef struct {
+    ButtonPhase phase;
+    bool sample_pressed;
+    int64_t sample_since_us;
+    int64_t press_since_us;
+} ButtonState;
 
-    struct ButtonState {
-        ButtonPhase phase = ButtonPhase::kReleased;
-        bool sample_pressed = false;
-        int64_t sample_since_us = -1;
-        int64_t press_since_us = 0;
-    };
+typedef struct {
+    Gpba02b* extender;
+    ButtonState up;
+    ButtonState down;
+} Gpba02bButtons;
 
-    Gpba02b* extender_ = nullptr;
-    ButtonState up_;
-    ButtonState down_;
+/*
+brief : Configure PA0/PA1 as pull-up inputs and start the polling task.
+argu in: self - zero-initialized button peripheral; extender - initialized GPBA02B.
+         Both objects must outlive the polling task.
+argu out: ESP_OK or an ESP-IDF error code. Call once during board startup.
+*/
+esp_err_t button_start_task(Gpba02bButtons* self, Gpba02b* extender);
 
-    /*
-    brief : Run the button peripheral's polling task.
-    argu in: context - the board-lifetime button peripheral.
-    argu out: None; runs for the lifetime of the board.
-    */
-    static void _button_run_task(void* context);
-
-    /*
-    brief : Read both input levels in one SPI transaction and process each button.
-    argu in: None.
-    argu out: None; publishes completed gestures.
-    */
-    void button_poll_inputs();
-
-    /*
-    brief : Debounce a sample and classify one press as a click or a hold, never both.
-    argu in: state - previous button state; pressed - active-low sample converted to a bool;
-             now_us - monotonic sample time in microseconds.
-    argu out: state - updated button state. Returns an action if one is ready to publish.
-    */
-    static std::optional<BtnAction> _button_update_sample(ButtonState& state, bool pressed,
-                                                             int64_t now_us);
-
-    /*
-    brief : Notify the signal bus of a button gesture.
-    argu in: button - UP or DOWN; action - click or hold.
-    argu out: None; a failed enqueue is logged.
-    */
-    static void _button_publish_action(BtnId button, BtnAction action);
-
-public:
-    /*
-    brief : Configure PA0 and PA1 as ordinary pull-up inputs and start the poll task.
-    argu in: extender - initialized GPBA02B driver that outlives the task.
-    argu out: ESP_OK or an ESP-IDF error code. Call once during board startup.
-    */
-    esp_err_t button_start_task(Gpba02b& extender);
-};
+/*
+ * Internal helpers in the implementation:
+ * _button_update_sample debounces an active-low sample and reports at most one
+ * click or hold per press, writing the output action only if it returns true.
+ * _button_publish_action sends a copy to the signal bus without blocking.
+ * _button_run_task reads both inputs together; after a failed read it suppresses
+ * gestures until a stable release, so a broken press cannot become a click.
+ */
 
 #endif

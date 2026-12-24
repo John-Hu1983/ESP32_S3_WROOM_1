@@ -2,7 +2,7 @@
 
 ## Formatting Tool
 
-This project uses `clang-format` to keep the code style consistent. The `.clang-format` file in the project root is based on the Google C++ style guide with a few project-specific tweaks.
+This project uses `clang-format` to keep the code style consistent. The `.clang-format` file in the project root applies the same style to C and C++ and is based on the Google C++ style guide with a few project-specific tweaks.
 
 ### Installing clang-format
 
@@ -61,6 +61,7 @@ Make sure `clang-format` is available before you use it:
 - Indent with 4 spaces.
 - Line width capped at 110 characters.
 - Attach-style braces (`{` on the same line as the control statement).
+- Start function bodies on the line after `{`, even for short functions.
 - Pointers and references bind to the type (left alignment).
 - Includes are sorted automatically.
 - Access specifiers are indented by -4 spaces.
