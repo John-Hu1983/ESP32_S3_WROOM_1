@@ -185,6 +185,7 @@ esp_err_t Gpba02b::DecodePin(Gpba02bPin pin, Gpba02bPort* port, uint8_t* bit_ind
 esp_err_t Gpba02b::WriteRegister(uint8_t reg_addr, uint8_t data) {
     ESP_RETURN_ON_FALSE(reg_addr <= GPBA02B_CMD_ADDR_MASK, ESP_ERR_INVALID_ARG, TAG,
                         "Invalid register address 0x%02X", reg_addr);
+    std::lock_guard lock(register_bus_mutex_);
     return WriteFrame16(BuildCommandByte(true, reg_addr), data);
 }
 
@@ -192,6 +193,7 @@ esp_err_t Gpba02b::ReadRegister(uint8_t reg_addr, uint8_t* data) {
     ESP_RETURN_ON_FALSE(data != nullptr, ESP_ERR_INVALID_ARG, TAG, "data pointer is null");
     ESP_RETURN_ON_FALSE(reg_addr <= GPBA02B_CMD_ADDR_MASK, ESP_ERR_INVALID_ARG, TAG,
                         "Invalid register address 0x%02X", reg_addr);
+    std::lock_guard lock(register_bus_mutex_);
     return TransferFrame16(BuildCommandByte(false, reg_addr), 0x00, nullptr, data);
 }
 
@@ -204,6 +206,7 @@ esp_err_t Gpba02b::WriteRegisterBitOp(uint8_t base_reg_addr, Gpba02bBitOp bit_op
 }
 
 esp_err_t Gpba02b::SoftwareReset() {
+    std::lock_guard lock(register_bus_mutex_);
     esp_err_t err = WriteFrame16(GPBA02B_CMD_SW_RESET, 0x00);
     if (err == ESP_OK) {
         func_unlocked_ = false;

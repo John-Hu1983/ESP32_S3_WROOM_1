@@ -20,6 +20,7 @@ struct JpegChunk {
 
 class Esp32Camera : public Camera {
 private:
+    esp_err_t init_status_ = ESP_ERR_INVALID_STATE;
     bool streaming_on_ = false;
     bool swap_bytes_enabled_ = true;  // Swap pixel byte order for RGB565, enabled by default
     std::string explain_url_;
@@ -32,6 +33,13 @@ private:
 public:
     Esp32Camera(const camera_config_t& config);
     ~Esp32Camera();
+
+    /*
+    brief : Report the result of initializing the camera.
+    argu in: None.
+    argu out: ESP_OK or the original ESP-IDF initialization error.
+    */
+    esp_err_t GetInitStatus() const { return init_status_; }
 
     virtual void SetExplainUrl(const std::string& url, const std::string& token) override;
     virtual bool Capture() override;

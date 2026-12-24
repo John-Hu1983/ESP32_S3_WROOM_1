@@ -399,6 +399,8 @@ _DYNAMIC_CAMERA_MIRROR_BOARD_CONFIGS = {
 _AUTO_CAMERA_ORIENTATION_BOARD_CONFIGS = {
     # These boards provide sensor-specific defaults while allowing explicit overrides.
     "CONFIG_BOARD_TYPE_ESP32_S31_KORVO_1",
+    "CONFIG_BOARD_TYPE_JOHNGAO_N8R2",
+    "CONFIG_BOARD_TYPE_JOHNGAO_N16R8",
 }
 _OPTIONAL_CAMERA_ENABLE_SYMBOLS = {
     # ESP-VOCAT only constructs EspVideo when its optional USB UVC transport
@@ -611,6 +613,13 @@ def _build_option_definitions(
             ],
         })
 
+    if board == "johngao":
+        definitions.append({
+            "key": "camera_io_verified",
+            "type": "boolean",
+            "default": False,
+        })
+
     camera_enable_symbol = _OPTIONAL_CAMERA_ENABLE_SYMBOLS.get(board_config)
     has_common_camera = (
         _COMMON_CAMERA_CONSTRUCTOR_RE.search(source) is not None
@@ -758,6 +767,9 @@ def _build_options_sdkconfig(
             f"CONFIG_USE_HOTSPOT_WIFI_PROVISIONING={'n' if blufi else 'y'}",
             f"CONFIG_USE_ESP_BLUFI_WIFI_PROVISIONING={'y' if blufi else 'n'}",
         ))
+
+    if "camera_io_verified" in options:
+        result.append(f"CONFIG_JOHNGAO_CAMERA_IO_VERIFIED={'y' if options['camera_io_verified'] else 'n'}")
 
     if options.get("camera_orientation") == "auto":
         result.append("CONFIG_XIAOZHI_CAMERA_MIRROR_CONFIGURED=n")

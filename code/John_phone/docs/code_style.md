@@ -59,7 +59,7 @@ Make sure `clang-format` is available before you use it:
 ### Main Rules
 
 - Indent with 4 spaces.
-- Line width capped at 100 characters.
+- Line width capped at 110 characters.
 - Attach-style braces (`{` on the same line as the control statement).
 - Pointers and references bind to the type (left alignment).
 - Includes are sorted automatically.

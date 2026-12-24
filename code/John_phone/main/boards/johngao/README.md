@@ -97,5 +97,55 @@ Each button is debounced for 30 ms. A short press produces one `kClick` after re
 Subscribe to `kButtonEventId` from [keyboard.h](./device/keyboard/keyboard.h) to receive a `ButtonEvent` containing the button and action. Subscribers do not need to access SPI or the GPBA02B.\
 订阅 [keyboard.h](./device/keyboard/keyboard.h) 中的 `kButtonEventId`，即可收到带有按键和动作的 `ButtonEvent`。订阅者不需要访问 SPI 或 GPBA02B。
 
-The desktop handles UP/DOWN clicks as previous/next on the LVGL task. It does not assign an action to holds.\
-桌面在 LVGL 任务中处理上下键的点击，对应上一项／下一项。桌面不为长按绑定动作。
+On the desktop, briefly press UP or DOWN to move to the previous or next app. Hold either key on the Camera card to open it.\
+在桌面上，短按上键或下键可以选择上一个或下一个应用。选中相机卡片后，长按任一键即可打开相机。
+
+## BF20A6 camera
+**BF20A6 摄像头**
+
+The [BF20A6 driver](./device/camera/bf20a6/bf20a6_camera.h) reuses the existing camera stack, the module's external 24 MHz clock, and one YUV422 frame buffer in PSRAM.\
+[BF20A6 驱动](./device/camera/bf20a6/bf20a6_camera.h) 复用现有的相机驱动，使用模组外部 24 MHz 时钟，并在 PSRAM 中使用一个 YUV422 帧缓冲区。
+
+### Camera app
+**相机应用**
+
+The app center-crops and scales the image to fill the top 320×320 pixels. The controls occupy the bottom 320×160 pixels.\
+相机应用将图像居中裁剪并缩放，填满上方 320×320 像素；下方 320×160 像素是操作区。
+
+N16R8 captures VGA (640×480). N8R2 captures QVGA (320×240) to leave more room in its 2 MiB PSRAM. The sensor and preview pixel buffers use about 1000 KiB on N16R8 and 550 KiB on N8R2.\
+N16R8 采集 VGA（640×480）；N8R2 采集 QVGA（320×240），为 2 MiB PSRAM 留出更多空间。相机采集缓冲区和预览像素缓冲区在 N16R8 上约占 1000 KiB，在 N8R2 上约占 550 KiB。
+
+Briefly press UP or DOWN to select **Capture**, **Live**, or **Exit**. Hold either key to confirm. **Capture** freezes the displayed frame in RAM, **Live** resumes preview, and **Exit** discards the frame and returns to the desktop.\
+短按上键或下键，可以选择 **Capture（拍照）**、**Live（预览）** 或 **Exit（退出）**；长按任一键确认。**Capture** 把当前画面留在内存中，**Live** 恢复实时预览，**Exit** 丢弃画面并返回桌面。
+
+This version does not record video or save files. The app opens the driver only on entry. On exit it waits for the current capture to end, then releases the sensor and its buffers.\
+这一版不录像，也不保存文件。只在进入应用时打开驱动；退出时等待当前采集结束，再释放相机和缓冲区。
+
+[camera_ui.cc](./app/camera/camera_ui.cc) draws the screen. [camera_phy.cc](./app/camera/camera_phy.cc) controls RESET/PWDN via the GPBA02B and converts the sensor image. [camera_runtime.cc](./app/camera/camera_runtime.cc) manages the worker and two 200 KiB preview buffers in PSRAM.\
+[camera_ui.cc](./app/camera/camera_ui.cc) 绘制界面；[camera_phy.cc](./app/camera/camera_phy.cc) 通过 GPBA02B 控制 RESET/PWDN，并转换相机图像；[camera_runtime.cc](./app/camera/camera_runtime.cc) 管理采集任务和 PSRAM 中的两个 200 KiB 预览缓冲区。
+
+### First hardware bring-up
+**首次硬件调试**
+
+**Leave camera access disabled until you verify DOVDD and signal levels on your board.** The module drawing specifies 1.8 V DOVDD, but the v0.02 schematic connects it to 3.3 V. Do not connect or power the module until this mismatch is resolved.\
+**确认实板的 DOVDD 供电和信号电平之前，请保持相机访问禁用。** 模组图纸标注 DOVDD 为 1.8 V，但 v0.02 原理图接的是 3.3 V。解决这个不一致之前，不要连接相机模组或给它上电。
+
+The v0.02 camera shares GPIO19/20 with USB and GPIO15–17 with the printer. Use a UART console with no secondary USB console, and disconnect the shared USB data and printer connections during camera use.\
+v0.02 相机与 USB 共用 GPIO19/20，与打印机共用 GPIO15–17。使用 UART 控制台并禁用 USB 辅助控制台；使用相机时，断开共用这些引脚的 USB 数据线和打印机连接。
+
+After verifying the hardware, open [config.json](./config.json) and change `build_options.camera_io_verified` from `false` to `true` under the variant for your board.\
+确认硬件后，打开 [config.json](./config.json)，在对应的硬件版本下把 `build_options.camera_io_verified` 从 `false` 改为 `true`。
+
+Run only the matching command from an ESP-IDF Command Prompt. No PowerShell or extra JSON arguments are needed.\
+在 ESP-IDF 命令提示符中只运行与你的板子对应的命令。不需要 PowerShell，也不需要额外的 JSON 参数。
+
+```cmd
+python scripts\build.py johngao --name johngao-n8r2
+python scripts\build.py johngao --name johngao-n16r8
+```
+
+The script applies the manifest setting and regenerates `build\merged-binary.bin`. Check that the build log shows `CONFIG_JOHNGAO_CAMERA_IO_VERIFIED=y`. Plain `idf.py build`, `app-flash`, and VS Code's standard ESP-IDF Build command use the existing `sdkconfig`; they do not read the board manifest.\
+版本构建脚本会应用配置并重新生成 `build\merged-binary.bin`。检查构建日志中是否有 `CONFIG_JOHNGAO_CAMERA_IO_VERIFIED=y`。单独运行 `idf.py build`、`app-flash` 或点击 VS Code 的 ESP-IDF 标准编译按钮，只会使用现有的 `sdkconfig`，不会读取板级配置文件。
+
+Alternatively, enable **Xiaozhi Assistant → Camera Configuration → Enable JohnGao camera after verifying module I/O** in `idf.py menuconfig`. Save and run `idf.py build`. If you flash a merged image, also run `idf.py merge-bin` and use the newly generated `build\merged-binary.bin`; building alone does not refresh it.\
+也可以在 `idf.py menuconfig` 中启用 **Xiaozhi Assistant → Camera Configuration → Enable JohnGao camera after verifying module I/O**，保存后运行 `idf.py build`。如果要烧录合并固件，还需运行 `idf.py merge-bin`，并使用新生成的 `build\merged-binary.bin`；只编译不会更新它。

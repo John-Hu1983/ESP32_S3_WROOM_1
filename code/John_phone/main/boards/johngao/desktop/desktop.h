@@ -1,6 +1,7 @@
 #ifndef _DESKTOP_H_
 #define _DESKTOP_H_
 
+#include "app/camera/camera_runtime.h"
 #include "png/png_decoder.h"
 
 #include <esp_err.h>
@@ -65,7 +66,8 @@ private:
     bool initialized_ = false;
     int selected_app_index_ = -1;
     uint32_t tick_acc_ms_ = 0;
-    QueueHandle_t button_clicks_ = nullptr;
+    QueueHandle_t button_events_ = nullptr;
+    CameraApp camera_app_;
 
     DesktopAppActivateCallback app_cb_ = nullptr;
     void* app_cb_ctx_ = nullptr;
@@ -217,13 +219,20 @@ private:
     void HandlePeriodicTick();
 
     /*
-    brief : Hand an UP or DOWN click from the signal task to the LVGL task.
+    brief : Hand an UP or DOWN button gesture from the signal task to the LVGL task.
     argu in: context - desktop instance; base and event_id - signal topic;
              data - button event payload, valid only during the callback.
     argu out: None.
     */
     static void _desktop_on_button_event(void* context, esp_event_base_t base, int32_t event_id,
                                          void* data);
+
+    /*
+    brief : Open the selected camera app when its card arrow is clicked.
+    argu in: event - arrow click with the desktop as user data.
+    argu out: None.
+    */
+    static void _desktop_open_camera(lv_event_t* event);
 
     /*
     brief : Dispatch an LVGL timer tick to the desktop that created it.

@@ -66,5 +66,20 @@
 #define EXTENDER_SPI_MODE                       0
 #define EXTENDER_SPI_CLK_HZ                     (8 * 1000 * 1000)  // 8 MHz SPI clock
 
+// BF20A6 DVP connector on Modular_design.pdf, page 1.
+#define CAMERA_SDA_PIN                          (GPIO_NUM_5)
+#define CAMERA_SCL_PIN                          (GPIO_NUM_6)
+#define CAMERA_D0_PIN                           (GPIO_NUM_8)
+#define CAMERA_D1_PIN                           (GPIO_NUM_3)
+#define CAMERA_D2_PIN                           (GPIO_NUM_20)
+#define CAMERA_D3_PIN                           (GPIO_NUM_19)
+#define CAMERA_D4_PIN                           (GPIO_NUM_18)
+#define CAMERA_D5_PIN                           (GPIO_NUM_17)
+#define CAMERA_D6_PIN                           (GPIO_NUM_16)
+#define CAMERA_D7_PIN                           (GPIO_NUM_15)
+#define CAMERA_VSYNC_PIN                        (GPIO_NUM_9)
+#define CAMERA_HREF_PIN                         (GPIO_NUM_7)
+#define CAMERA_PCLK_PIN                         (GPIO_NUM_10)
+
 // clang-format on
 #endif  // _BOARD_CONFIG_H_

@@ -6,6 +6,7 @@
 #include <esp_err.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <mutex>
 
 // clang-format off
 
@@ -285,6 +286,7 @@ enum Gpba02bCmosChannel : uint8_t {
  */
 class Gpba02b : protected SpiDevice {
 private:
+    std::mutex register_bus_mutex_;
     Gpba02bDeviceId device_id_ = kGpba02bDevice0;
     bool func_unlocked_ = false;
 

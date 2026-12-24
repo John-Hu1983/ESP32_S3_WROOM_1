@@ -4,6 +4,9 @@
     "builds": [
         {
             "name": "johngao-n8r2",
+            "build_options": {
+                "camera_io_verified": true
+            },
             "sdkconfig_append": [
                 "CONFIG_BOARD_TYPE_JOHNGAO_N8R2=y",
                 "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y",
@@ -19,6 +22,9 @@
         },
         {
             "name": "johngao-n16r8",
+            "build_options": {
+                "camera_io_verified": true
+            },
             "sdkconfig_append": [
                 "CONFIG_BOARD_TYPE_JOHNGAO_N16R8=y",
                 "CONFIG_ESP_CONSOLE_SECONDARY_NONE=y",

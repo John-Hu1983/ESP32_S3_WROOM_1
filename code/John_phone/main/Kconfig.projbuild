@@ -1138,6 +1138,19 @@ menu "Camera Configuration"
 
     comment "Warning: Please read the help text before modifying these settings."
 
+    config JOHNGAO_CAMERA_IO_VERIFIED
+        bool "Enable JohnGao camera after verifying module I/O"
+        depends on BOARD_TYPE_JOHNGAO_N8R2 || BOARD_TYPE_JOHNGAO_N16R8
+        depends on SPIRAM && BF20A6_SUPPORT
+        depends on ESP_CONSOLE_UART && !ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG
+        default n
+        help
+            Only enable after verifying the actual BF20A6 DOVDD and signal
+            levels. The v0.02 schematic supplies 3.3 V at DOVDD, while the
+            camera module specifies 1.8 V. DVP shares GPIO19/20 with USB and
+            GPIO15/16/17 with the printer connector. Use UART for console and
+            leave USB data and printer disconnected while capturing.
+
     config XIAOZHI_CAMERA_MIRROR_CONFIGURED
         bool "Override camera mirror settings"
         default n

@@ -16,9 +16,7 @@ constexpr int64_t kButtonDebounceUs = 30 * 1000;
 constexpr int64_t kButtonHoldUs = 600 * 1000;
 static_assert(kButtonPollPeriod > 0);
 
-void Gpba02bButtons::_button_run_task(void* context) {
-    static_cast<Gpba02bButtons*>(context)->button_poll_inputs();
-}
+void Gpba02bButtons::_button_run_task(void* context) { static_cast<Gpba02bButtons*>(context)->button_poll_inputs(); }
 
 void Gpba02bButtons::button_poll_inputs() {
     TickType_t last_wake = xTaskGetTickCount();
@@ -30,13 +28,11 @@ void Gpba02bButtons::button_poll_inputs() {
         if (err == ESP_OK) {
             read_failed = false;
             const auto now_us = esp_timer_get_time();
-            if (const auto action =
-                    _button_update_sample(up_, (levels & kButtonUpMask) == 0, now_us)) {
-                _button_publish_action(ButtonId::kUp, *action);
+            if (const auto action = _button_update_sample(up_, (levels & kButtonUpMask) == 0, now_us)) {
+                _button_publish_action(BtnId::kUp, *action);
             }
-            if (const auto action =
-                    _button_update_sample(down_, (levels & kButtonDownMask) == 0, now_us)) {
-                _button_publish_action(ButtonId::kDown, *action);
+            if (const auto action = _button_update_sample(down_, (levels & kButtonDownMask) == 0, now_us)) {
+                _button_publish_action(BtnId::kDown, *action);
             }
         } else {
             if (!read_failed) {
@@ -53,8 +49,7 @@ void Gpba02bButtons::button_poll_inputs() {
     }
 }
 
-std::optional<ButtonAction> Gpba02bButtons::_button_update_sample(ButtonState& state, bool pressed,
-                                                                  int64_t now_us) {
+std::optional<BtnAction> Gpba02bButtons::_button_update_sample(ButtonState& state, bool pressed, int64_t now_us) {
     if (state.sample_since_us < 0 || state.sample_pressed != pressed) {
         state.sample_pressed = pressed;
         state.sample_since_us = now_us;
@@ -73,13 +68,11 @@ std::optional<ButtonAction> Gpba02bButtons::_button_update_sample(ButtonState& s
         case ButtonPhase::kPressed:
             if (!pressed) {
                 state.phase = ButtonPhase::kReleased;
-                return state.sample_since_us - state.press_since_us >= kButtonHoldUs
-                           ? ButtonAction::kHold
-                           : ButtonAction::kClick;
+                return state.sample_since_us - state.press_since_us >= kButtonHoldUs ? BtnAction::kHold : BtnAction::kClick;
             }
             if (now_us - state.press_since_us >= kButtonHoldUs) {
                 state.phase = ButtonPhase::kHeld;
-                return ButtonAction::kHold;
+                return BtnAction::kHold;
             }
             break;
         case ButtonPhase::kHeld:
@@ -92,24 +85,21 @@ std::optional<ButtonAction> Gpba02bButtons::_button_update_sample(ButtonState& s
     return std::nullopt;
 }
 
-void Gpba02bButtons::_button_publish_action(ButtonId button, ButtonAction action) {
+void Gpba02bButtons::_button_publish_action(BtnId button, BtnAction action) {
     const auto err = signal_publish_event(kButtonEventId, ButtonEvent{button, action});
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "Button %u action %u was not queued: %s", static_cast<unsigned>(button),
-                 static_cast<unsigned>(action), esp_err_to_name(err));
+        ESP_LOGW(TAG, "Button %u action %u was not queued: %s", 
+                 static_cast<unsigned>(button), static_cast<unsigned>(action), esp_err_to_name(err));
     }
 }
 
 esp_err_t Gpba02bButtons::button_start_task(Gpba02b& extender) {
-    ESP_RETURN_ON_FALSE(extender_ == nullptr, ESP_ERR_INVALID_STATE, TAG,
-                        "Button task has already started");
-    ESP_RETURN_ON_ERROR(extender.SetGpioMode(kGpba02bPortA, kButtonUpMask | kButtonDownMask,
-                                             kGpba02bGpioModeInputPullUp),
-                        TAG, "Cannot configure button input pins");
+    ESP_RETURN_ON_FALSE(extender_ == nullptr, ESP_ERR_INVALID_STATE, TAG, "Button task has already started");
+    ESP_RETURN_ON_ERROR(extender.SetGpioMode(kGpba02bPortA, kButtonUpMask | kButtonDownMask, 
+        kGpba02bGpioModeInputPullUp), TAG, "Cannot configure button input pins");
 
     extender_ = &extender;
-    if (xTaskCreate(_button_run_task, "gpba_buttons", 3072, this, tskIDLE_PRIORITY + 1, nullptr) !=
-        pdPASS) {
+    if (xTaskCreate(_button_run_task, "gpba_buttons", 3072, this, tskIDLE_PRIORITY + 1, nullptr) != pdPASS) {
         extender_ = nullptr;
         ESP_LOGE(TAG, "Cannot start button task");
         return ESP_ERR_NO_MEM;

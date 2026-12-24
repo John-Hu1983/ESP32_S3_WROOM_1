@@ -31,9 +31,9 @@ static constexpr bool kConfiguredVFlip = false;
 #endif
 
 Esp32Camera::Esp32Camera(const camera_config_t& config) {
-    esp_err_t err = esp_camera_init(&config);
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "esp_camera_init failed with error 0x%x", err);
+    init_status_ = esp_camera_init(&config);
+    if (init_status_ != ESP_OK) {
+        ESP_LOGE(TAG, "esp_camera_init failed with error 0x%x", init_status_);
         return;
     }
 

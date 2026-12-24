@@ -35,9 +35,9 @@ static const DesktopAppItem kDesktopApps[DESKTOP_APP_COUNT] = {
         0x1B365D,
         "card_camera.png",
         "Camera",
-        "Live",
+        "Open",
         0x2ECC71,
-        "Tap to capture",
+        "Hold or tap arrow",
     },
     {
         kDesktopAppAiAssistant,
@@ -156,13 +156,13 @@ esp_err_t Desktop::Initialize() {
 
     ESP_LOGI(TAG, "Initializing Desktop Control Center (320x480)");
 
-    button_clicks_ = xQueueCreate(kDesktopButtonQueueSize, sizeof(ButtonId));
-    ESP_RETURN_ON_FALSE(button_clicks_ != nullptr, ESP_ERR_NO_MEM, TAG,
+    button_events_ = xQueueCreate(kDesktopButtonQueueSize, sizeof(ButtonEvent));
+    ESP_RETURN_ON_FALSE(button_events_ != nullptr, ESP_ERR_NO_MEM, TAG,
                         "Could not create desktop button queue");
     const auto err = signal_subscribe_event(kButtonEventId, _desktop_on_button_event, this);
     if (err != ESP_OK) {
-        vQueueDelete(button_clicks_);
-        button_clicks_ = nullptr;
+        vQueueDelete(button_events_);
+        button_events_ = nullptr;
         return err;
     }
 
@@ -343,6 +343,7 @@ void Desktop::BuildCameraCard() {
     lv_obj_set_style_border_width(camera_capture_btn_, 1, 0);
     lv_obj_set_style_border_color(camera_capture_btn_, lv_color_hex(0x5A708E), 0);
     lv_obj_set_style_pad_all(camera_capture_btn_, 0, 0);
+    lv_obj_add_event_cb(camera_capture_btn_, _desktop_open_camera, LV_EVENT_CLICKED, this);
 
     lv_obj_t* arrow_lbl = lv_label_create(camera_capture_btn_);
     lv_obj_set_style_text_font(arrow_lbl, &font_material_symbols_16_4, 0);
@@ -565,35 +566,43 @@ void Desktop::_desktop_on_button_event(void* context, esp_event_base_t, int32_t,
     }
 
     const auto& event = *static_cast<const ButtonEvent*>(data);
-    if (event.action != ButtonAction::kClick) {
-        return;
-    }
-
     auto* self = static_cast<Desktop*>(context);
-    if (xQueueSend(self->button_clicks_, &event.button, 0) != pdTRUE) {
+    if (xQueueSend(self->button_events_, &event, 0) != pdTRUE) {
         ESP_LOGW(TAG, "Desktop button queue is full");
     }
 }
 
+void Desktop::_desktop_open_camera(lv_event_t* event) {
+    auto* self = static_cast<Desktop*>(lv_event_get_user_data(event));
+    if (self->selected_app_index_ == kDesktopAppCamera) {
+        self->camera_app_.camera_open_app(self->screen_);
+    }
+}
+
 void Desktop::HandlePeriodicTick() {
-    ButtonId button;
-    if (xQueueReceive(button_clicks_, &button, 0) == pdTRUE) {
-        switch (button) {
-            case ButtonId::kUp: {
-                int next = (selected_app_index_ <= 0) ? (DESKTOP_APP_COUNT - 1)
-                                                      : (selected_app_index_ - 1);
-                SelectApp(next);
-                break;
-            }
-            case ButtonId::kDown: {
-                int next = (selected_app_index_ < 0 ||
-                            selected_app_index_ >= static_cast<int>(DESKTOP_APP_COUNT) - 1)
-                               ? 0
-                               : (selected_app_index_ + 1);
-                SelectApp(next);
-                break;
+    ButtonEvent event;
+    if (xQueueReceive(button_events_, &event, 0) == pdTRUE) {
+        if (camera_app_.camera_is_open()) {
+            camera_app_.camera_handle_button(event);
+        } else if (event.action == BtnAction::kHold && selected_app_index_ == kDesktopAppCamera) {
+            camera_app_.camera_open_app(screen_);
+        } else if (event.action == BtnAction::kClick) {
+            switch (event.button) {
+                case BtnId::kUp: {
+                    int next = (selected_app_index_ <= 0) ? (DESKTOP_APP_COUNT - 1) : (selected_app_index_ - 1);
+                    SelectApp(next);
+                    break;
+                }
+                case BtnId::kDown: {
+                    int next = (selected_app_index_ < 0 || selected_app_index_ >= static_cast<int>(DESKTOP_APP_COUNT) - 1) ? 0 : (selected_app_index_ + 1);
+                    SelectApp(next);
+                    break;
+                }
             }
         }
+    }
+    if (camera_app_.camera_is_open()) {
+        camera_app_.camera_update_view();
     }
 
     tick_acc_ms_ += DESKTOP_TIMER_PERIOD_MS;

@@ -7,19 +7,19 @@
 #include <stdint.h>
 #include <optional>
 
-enum class ButtonId : uint8_t {
+enum class BtnId : uint8_t {
     kUp,
     kDown,
 };
 
-enum class ButtonAction : uint8_t {
+enum class BtnAction : uint8_t {
     kClick,
     kHold,
 };
 
 struct ButtonEvent {
-    ButtonId button;
-    ButtonAction action;
+    BtnId button;
+    BtnAction action;
 };
 
 inline constexpr SignalEventId kButtonEventId = 0;
@@ -66,7 +66,7 @@ private:
              now_us - monotonic sample time in microseconds.
     argu out: state - updated button state. Returns an action if one is ready to publish.
     */
-    static std::optional<ButtonAction> _button_update_sample(ButtonState& state, bool pressed,
+    static std::optional<BtnAction> _button_update_sample(ButtonState& state, bool pressed,
                                                              int64_t now_us);
 
     /*
@@ -74,7 +74,7 @@ private:
     argu in: button - UP or DOWN; action - click or hold.
     argu out: None; a failed enqueue is logged.
     */
-    static void _button_publish_action(ButtonId button, ButtonAction action);
+    static void _button_publish_action(BtnId button, BtnAction action);
 
 public:
     /*

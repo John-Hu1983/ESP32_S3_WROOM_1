@@ -1477,6 +1477,31 @@ class BuildOptionTests(unittest.TestCase):
         items = build._apply_auto_selects([])
         self.assertNotIn("CONFIG_LV_USE_BUILTIN_MALLOC=n", items)
 
+    def test_johngao_camera_opt_in_reaches_both_variants(self):
+        config = json.loads(
+            (ROOT / "main/boards/johngao/config.json").read_text(encoding="utf-8")
+        )
+        for variant in config["builds"]:
+            board_config = build._resolve_board_config(
+                "johngao", config["target"], variant["sdkconfig_append"],
+                variant_name=variant["name"],
+            )
+            defaults = build._sdkconfig_assignments(variant["sdkconfig_append"])
+            self.assertIs(variant["build_options"]["camera_io_verified"], False)
+            for preset, requested, expected in (
+                (variant, {}, "n"),
+                ({**variant, "build_options": {"camera_io_verified": True}}, {}, "y"),
+                (variant, {"camera_io_verified": True}, "y"),
+            ):
+                with self.subTest(variant=variant["name"], preset=preset["build_options"], requested=requested):
+                    definitions = build._build_option_definitions(
+                        "johngao", config["target"], board_config, preset,
+                    )
+                    options = build._normalize_build_options(definitions, requested)
+                    overrides = build._build_options_sdkconfig(definitions, options, defaults)
+                    self.assertIn(f"CONFIG_JOHNGAO_CAMERA_IO_VERIFIED={expected}", overrides)
+                    self.assertIn("CONFIG_XIAOZHI_CAMERA_MIRROR_CONFIGURED=n", overrides)
+
     def test_camera_board_defaults_are_declared_by_board_config(self):
         config = json.loads(
             (ROOT / "main/boards/espressif/esp32-s3-korvo-2-v3.0/config.json").read_text(
